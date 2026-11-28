@@ -8,6 +8,7 @@ import streamlit as st
 
 import engine
 import insights
+import landing
 
 
 PAGE_TITLE = "HealthPulse AI"
@@ -1421,13 +1422,43 @@ def _scenario_lab_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -
     _wait_time_simulator_tab(data, profile, master)
 
 
+def _open_dashboard() -> None:
+    st.session_state["entered"] = True
+    st.query_params["page"] = "dashboard"
+
+
+def _go_home() -> None:
+    st.session_state["entered"] = False
+    if "page" in st.query_params:
+        del st.query_params["page"]
+
+
+def _landing_stats(data: dict) -> dict:
+    profile = data["system_profile"]
+    dates = pd.to_datetime(data["master_df"]["quarter_start_date"])
+    return {
+        "regions": f"{len(profile):,}",
+        "years": f"{dates.max().year - dates.min().year + 1} years",
+        "high_strain": f"{int((profile['CSI'] > 50).sum())}",
+        "people_m": float(profile["population_thousands"].sum() / 1000),
+    }
+
+
 def main() -> None:
     st.set_page_config(page_title=PAGE_TITLE, layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
     st.markdown(EXTRA_CSS, unsafe_allow_html=True)
+    if "entered" not in st.session_state:
+        st.session_state["entered"] = st.query_params.get("page") == "dashboard"
+    if not st.session_state["entered"]:
+        with st.spinner("Loading the data..."):
+            landing_data = get_dashboard_data()
+        landing.render(_open_dashboard, _landing_stats(landing_data))
+        return
     data = get_dashboard_data()
     master = data["master_df"]
     profile = data["system_profile"]
+    st.sidebar.button("← Back to home", on_click=_go_home, width="stretch", key="home_btn")
     filters = _sidebar_filters(master)
     selections = filters["selections"]
     start, end = filters["start"], filters["end"]
