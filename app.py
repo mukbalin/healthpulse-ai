@@ -7,10 +7,11 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import engine
+import insights
 
 
 PAGE_TITLE = "HealthPulse AI"
-SUBTITLE = "Simulated health-system capacity, recovery and scenario explorer"
+SUBTITLE = "Simulated health-system capacity, recovery and SDG 12 supply-and-waste explorer"
 SCOPE_NOTICE = (
     "Hackathon Analysis & Demonstration Tool: Explore where simulated health regions show "
     "capacity strain, compare pandemic and recovery patterns, inspect workforce and disease "
@@ -26,10 +27,11 @@ FOOTER_NOTE = (
 FILTERS = [
     ("WHO Region", "who_region", "filter_who_region"),
     ("Income Group", "income_group", "filter_income"),
-    ("Healthcare Model", "healthcare_model", "filter_model"),
     ("Country", "country_name", "filter_country"),
+    ("Healthcare Model", "healthcare_model", "filter_model"),
     ("Region", "system_name", "filter_system"),
 ]
+PRIMARY_FILTERS = {"who_region", "income_group", "country_name"}
 TREND_METRICS = {
     "Elective wait (weeks)": "elective_wait_weeks",
     "Health spend per person (USD)": "health_spend_per_capita_usd",
@@ -100,63 +102,43 @@ html, body, [class*="css"], .stMarkdown, button, input {{
 }}
 .block-container {{ padding-top: 1.15rem; padding-bottom: 1.5rem; max-width: 1500px; }}
 #MainMenu, footer {{ visibility: hidden; }}
-[data-testid="stSidebar"] {{
-  background: linear-gradient(180deg, #12263F 0%, #103448 55%, #0B3B4A 100%);
-  border-right: 0;
-  box-shadow: 8px 0 28px rgba(18,38,63,.12);
-}}
-[data-testid="stSidebar"][data-collapsed="true"] {{ pointer-events: none; }}
-[data-testid="stSidebar"] > div:first-child {{ background: transparent; }}
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap: .55rem; }}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {{ color: #E2E8F0; }}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {{ color: #B8C6D6; }}
-[data-testid="stSidebar"] label {{ color: #E2E8F0 !important; font-size: .76rem !important; font-weight: 650 !important; }}
-[data-testid="stSidebar"] [data-testid="stMultiSelect"] > div > div,
-[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] > div {{
-  background: #F8FAFC; border: 1px solid #D7E5F0; border-radius: 9px;
-  min-height: 42px; box-shadow: none;
-}}
-[data-testid="stSidebar"] [data-baseweb="tag"] {{
-  background: #DDF3EF; color: #0B675D; border: 0; border-radius: 6px;
-}}
-[data-testid="stSidebar"] [data-baseweb="tag"] span {{ color: #0B675D; }}
-[data-testid="stSidebar"] input {{ color: #12263F !important; }}
-[data-testid="stSidebar"] [data-testid="stButton"] button {{
-  border: 1px solid rgba(255,255,255,.28); border-radius: 9px;
-  background: rgba(255,255,255,.09); color: #FFFFFF; font-weight: 650;
-  transition: background .15s ease, border-color .15s ease;
-}}
-[data-testid="stSidebar"] [data-testid="stButton"] button:hover {{
-  background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.48); color: #FFFFFF;
-}}
-[data-testid="stSidebar"] [data-testid="stSlider"] [role="slider"] {{ accent-color: {TEAL}; }}
-.explorer-header {{
-  padding: 13px 14px 14px; margin: 0 0 4px; border: 1px solid rgba(255,255,255,.13);
-  border-radius: 13px; background: rgba(255,255,255,.075);
-}}
-.explorer-header .eyeline {{
-  display: block; color: #71D7C8; font-size: .65rem; font-weight: 800;
-  letter-spacing: .13em; text-transform: uppercase; margin-bottom: 6px;
-}}
-.explorer-header strong {{ display:block; color:#FFFFFF; font-size:1.1rem; letter-spacing:-.02em; }}
-.explorer-header small {{ display:block; color:#B8C6D6; font-size:.75rem; line-height:1.4; margin-top:4px; }}
-.side-section {{
-  display:flex; align-items:center; gap:8px; margin: 10px 0 1px;
-  color:#71D7C8; font-size:.65rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase;
-}}
-.side-section:before {{ content:""; display:block; width:15px; height:1px; background:#71D7C8; opacity:.8; }}
-.explorer-count {{
-  padding: 10px 12px; margin: 4px 0 3px; border: 1px solid rgba(113,215,200,.32);
-  border-radius: 10px; background: rgba(15,157,138,.16); color:#E9FFFA;
-  font-size:.78rem; font-weight:700; line-height:1.35;
-}}
-.explorer-count span {{ display:block; color:#AFC4D2; font-size:.68rem; font-weight:500; margin-top:2px; }}
-.explorer-reset-label {{ color:#B8C6D6; font-size:.72rem; margin:.1rem 0 -.2rem; }}
-.explorer-note {{
-  padding: 10px 12px; border:1px solid rgba(255,255,255,.15); border-radius:10px;
-  background:rgba(255,255,255,.07); color:#D9E5EF; font-size:.72rem; line-height:1.45;
-}}
-[data-testid="stTabs"] button {{ font-weight: 600; }}
+.stApp{{background:#F5F8FB}}
+[data-testid="stHeader"]{{background:transparent}}
+.block-container h3{{font-size:1.3rem;font-weight:800;letter-spacing:-.015em;color:#12263F;margin:.2rem 0 .1rem}}
+.block-container h4{{font-size:1.02rem;font-weight:700;color:#12263F;margin:.1rem 0 0}}
+[data-testid="stCaptionContainer"]{{color:#6B7C93}}
+[data-testid="stPlotlyChart"]{{background:#fff;border:1px solid #E9EEF4;border-radius:16px;padding:10px 12px 4px;box-shadow:0 1px 3px rgba(18,38,63,.05)}}
+[data-testid="stMetric"]{{background:#fff;border:1px solid #E9EEF4;border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(18,38,63,.04)}}
+[data-testid="stMetricLabel"]{{color:#6B7C93}}
+[data-testid="stMetricValue"]{{color:#12263F;font-weight:800;letter-spacing:-.02em;font-size:1.4rem}}
+[data-testid="stMetricValue"] > div{{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}}
+[data-testid="stDataFrame"]{{border:1px solid #E9EEF4;border-radius:14px;overflow:hidden}}
+[data-testid="stExpander"]{{background:#fff;border:1px solid #E9EEF4 !important;border-radius:14px}}
+[data-testid="stVerticalBlockBorderWrapper"]{{border-radius:16px}}
+[data-baseweb="tab-list"]{{gap:4px;border-bottom:1px solid #E1E8F0}}
+button[data-baseweb="tab"]{{height:46px;padding:0 16px;color:#6B7C93;font-weight:600;background:transparent}}
+button[data-baseweb="tab"][aria-selected="true"]{{color:#0F6F7C;font-weight:700}}
+[data-baseweb="tab-highlight"]{{background:#0F9D8A !important;height:3px;border-radius:3px}}
+[data-baseweb="tag"]{{background:#DDF3EF !important;color:#0B675D !important;border-radius:6px}}
+[data-baseweb="tag"] span{{color:#0B675D !important}}
+.kpi{{transition:transform .15s ease,box-shadow .15s ease}}
+.kpi:hover{{transform:translateY(-2px);box-shadow:0 8px 20px rgba(18,38,63,.08)}}
+[data-testid="stSidebar"]{{background:#FFFFFF;border-right:1px solid #E9EEF4;box-shadow:none}}
+[data-testid="stSidebar"] > div:first-child{{background:transparent}}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{{gap:.6rem}}
+[data-testid="stSidebar"] label{{color:#12263F !important;font-size:.78rem !important;font-weight:650 !important}}
+[data-testid="stSidebar"] [data-testid="stButton"] button{{border:1px solid #D7E5F0;border-radius:10px;background:#F5F8FB;color:#12263F;font-weight:650}}
+[data-testid="stSidebar"] [data-testid="stButton"] button:hover{{border-color:#0F9D8A;color:#0B675D;background:#EAF7F5}}
+.explorer-header{{padding:14px 16px;margin:0 0 4px;border-radius:14px;background:linear-gradient(120deg,#0B3B4A 0%,#0F6F7C 60%,#0F9D8A 100%)}}
+.explorer-header .eyeline{{display:block;color:#A7F0E4;font-size:.64rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;margin-bottom:6px}}
+.explorer-header strong{{display:block;color:#fff;font-size:1.1rem;letter-spacing:-.02em}}
+.explorer-header small{{display:block;color:#D5ECE9;font-size:.76rem;line-height:1.4;margin-top:4px}}
+.side-section{{display:flex;align-items:center;gap:8px;margin:14px 0 6px;color:#0F6F7C;font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}}
+.side-section:before{{content:"";display:block;width:15px;height:2px;background:#0F9D8A;border-radius:2px}}
+.explorer-count{{padding:10px 12px;margin:6px 0 4px;border:1px solid #BFE6DF;border-radius:12px;background:#EAF7F5;color:#0B675D;font-size:.8rem;font-weight:700;line-height:1.35}}
+.explorer-count span{{display:block;color:#6B7C93;font-size:.7rem;font-weight:500;margin-top:2px}}
+.explorer-reset-label{{color:#6B7C93;font-size:.72rem}}
+.explorer-note{{padding:10px 12px;border:1px solid #F3DFA2;border-radius:12px;background:#FFF8E6;color:#6B5300;font-size:.74rem;line-height:1.45}}
 .hero {{
   background: linear-gradient(120deg, #0B3B4A 0%, #0F6F7C 55%, {TEAL} 100%);
   border-radius: 18px; padding: 24px 28px; color: #fff; display: flex;
@@ -216,6 +198,16 @@ html, body, [class*="css"], .stMarkdown, button, input {{
 
 PLOT_CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
+EXTRA_CSS = """
+<style>
+.finding{background:#fff;border:1px solid #E9EEF4;border-left:4px solid #0F9D8A;border-radius:14px;padding:14px 16px;margin-bottom:12px;min-height:250px}
+.finding .f-tag{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0B675D;background:#DDF3EF;padding:2px 9px;border-radius:999px;margin-bottom:6px}
+.finding .f-head{font-size:.98rem;font-weight:700;color:#12263F;line-height:1.35;margin-bottom:4px}
+.finding .f-evid{font-size:.84rem;color:#6B7C93;line-height:1.4;margin-bottom:6px}
+.finding .f-act{font-size:.84rem;color:#12263F;line-height:1.4;background:#F5F8FB;border-radius:8px;padding:7px 10px}
+</style>
+"""
+
 
 @st.cache_resource
 def get_dashboard_data() -> dict:
@@ -249,6 +241,7 @@ def _sidebar_filters(master: pd.DataFrame) -> dict:
         for _, column, _ in FILTERS
     }
     selections = {}
+    more = None
     for label, column, key in FILTERS:
         if key not in st.session_state:
             st.session_state[key] = []
@@ -258,11 +251,17 @@ def _sidebar_filters(master: pd.DataFrame) -> dict:
                 current = []
             if current != st.session_state[key]:
                 st.session_state[key] = current
-        selections[column] = st.sidebar.multiselect(
+        if column in PRIMARY_FILTERS:
+            target = st.sidebar
+        else:
+            if more is None:
+                more = st.sidebar.expander("More filters")
+            target = more
+        selections[column] = target.multiselect(
             label,
             options[column],
             key=key,
-            placeholder=f"All {label.lower()}",
+            placeholder="All",
             help="Leave empty to include every available option.",
         )
     st.sidebar.markdown('<div class="side-section">02 · Observation window</div>', unsafe_allow_html=True)
@@ -305,8 +304,9 @@ def _sidebar_filters(master: pd.DataFrame) -> dict:
 def style(fig: go.Figure, h: int = 380, legend: bool = True, unified: bool = True) -> go.Figure:
     fig.update_layout(
         template="plotly_white",
+        colorway=PALETTE,
         height=h,
-        margin=dict(l=8, r=10, t=48, b=12),
+        margin=dict(l=8, r=28, t=48, b=12),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Inter, sans-serif", size=12, color=NAVY),
@@ -437,10 +437,10 @@ def _render_kpis(master: pd.DataFrame, end: pd.Timestamp | None) -> None:
         delta = current_value - prior_value
         improvement = (delta < 0) if lower_is_better else (delta > 0)
         direction = "▲" if delta > 0 else "▼" if delta < 0 else "■"
-        state = "flat" if pd.isna(delta) or abs(delta) < 1e-9 else ("good" if improvement else "bad")
+        state = "flat" if pd.isna(delta) or abs(delta) < 0.05 else ("good" if improvement else "bad")
         delta_text = (
             "No 12-month comparison" if pd.isna(delta)
-            else f"{direction} {abs(delta):.1f} {units} vs. 12 months earlier"
+            else f"{direction} {abs(delta):.1f} {units} vs. 12 mo ago"
         )
         color = {"good": "#1B8A5A", "bad": "#D92D4C", "flat": MUTED}[state]
         value_text = f"{current_value:.1f}{' / 100' if metric_key == 'CSI' else f' {units}'}"
@@ -468,7 +468,7 @@ def _render_kpis(master: pd.DataFrame, end: pd.Timestamp | None) -> None:
     count_arrow = "▲" if count_delta and count_delta > 0 else "▼" if count_delta and count_delta < 0 else "■"
     count_detail = (
         "No 12-month comparison" if count_delta is None
-        else f"{count_arrow} {abs(count_delta)} regions vs. 12 months earlier"
+        else f"{count_arrow} {abs(count_delta)} regions vs. 12 mo ago"
     )
     count_series = system_history["high_strain"].tail(12)
     html += (
@@ -594,31 +594,31 @@ def _overview_tab(profile: pd.DataFrame, master: pd.DataFrame) -> None:
         show(fig, "overview_spend_wait", h=480)
 
     if not master.empty:
-        st.divider()
-        _chart_heading(
-            "Quarterly strain heatmap",
-            "Each cell shows the system's mean strain score in that quarter; hover for the exact value.",
-        )
-        heat = master.groupby(
-            ["system_name", "quarter_start_date"], as_index=False, observed=True
-        )["CSI"].mean()
-        order = (
-            heat.groupby("system_name")["CSI"]
-            .mean()
-            .sort_values()
-            .index.tolist()
-        )
-        pivot = heat.pivot(index="system_name", columns="quarter_start_date", values="CSI").reindex(order)
-        fig = px.imshow(
-            pivot,
-            aspect="auto",
-            color_continuous_scale=STRAIN_SCALE,
-            zmin=0,
-            zmax=100,
-            labels={"x": "Quarter", "y": "Simulated region", "color": "CSI"},
-        )
-        fig.update_yaxes(showticklabels=len(order) <= 55, title="")
-        show(fig, "overview_strain_heatmap", h=min(860, max(400, 180 + len(order) * 3)), legend=False)
+        with st.expander("Quarterly strain heatmap: every region, every quarter"):
+            _chart_heading(
+                "Quarterly strain heatmap",
+                "Each cell shows the system's mean strain score in that quarter; hover for the exact value.",
+            )
+            heat = master.groupby(
+                ["system_name", "quarter_start_date"], as_index=False, observed=True
+            )["CSI"].mean()
+            order = (
+                heat.groupby("system_name")["CSI"]
+                .mean()
+                .sort_values()
+                .index.tolist()
+            )
+            pivot = heat.pivot(index="system_name", columns="quarter_start_date", values="CSI").reindex(order)
+            fig = px.imshow(
+                pivot,
+                aspect="auto",
+                color_continuous_scale=STRAIN_SCALE,
+                zmin=0,
+                zmax=100,
+                labels={"x": "Quarter", "y": "Simulated region", "color": "CSI"},
+            )
+            fig.update_yaxes(showticklabels=len(order) <= 55, title="")
+            show(fig, "overview_strain_heatmap", h=min(860, max(400, 180 + len(order) * 3)), legend=False)
 
 
 def _region_inspector_tab(
@@ -1066,7 +1066,7 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
     ranges = _input_ranges(master)
     controls, results = st.columns([1, 1.25], gap="large")
     input_values = {}
-    with controls:
+    with controls.container(border=True):
         st.markdown("#### Scenario inputs")
         if st.button("Load region baseline", width="stretch"):
             _load_simulator_baseline(selected_region, master)
@@ -1120,7 +1120,7 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
     baseline_prediction = engine.predict_elective_wait(model, **baseline_inputs)
     scenario_prediction = engine.predict_elective_wait(model, **input_values)
     change = scenario_prediction - baseline_prediction
-    with results:
+    with results.container(border=True):
         st.markdown("#### Baseline vs. scenario")
         comparison = st.columns(3)
         comparison[0].metric("Baseline wait", f"{baseline_prediction:.1f} weeks")
@@ -1147,7 +1147,7 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
             color_discrete_map={"Baseline": MUTED, "Adjusted": TEAL},
             text_auto=".1f",
         )
-        show(fig, "wait_simulator_comparison", h=210)
+        show(fig, "wait_simulator_comparison", h=210, legend=False)
         with st.expander("Chronological holdout checks and feature drivers"):
             metrics = data["ml_metrics"]
             metric_cols = st.columns(3)
@@ -1174,117 +1174,203 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
             show(fig, "wait_simulator_feature_importance", h=320)
 
 
-def _supply_energy_scenarios_tab(profile: pd.DataFrame) -> None:
-    st.markdown("### Supply and energy scenarios")
-    strained = profile.loc[profile["CSI"] > 50]
-    st.warning(
-        "Assumed Operational Inputs (Illustrative Scenario Modeling). Competition data has no "
-        "inventory, procurement, stockout, or energy records. This panel calculates scenarios "
-        "from the assumptions below; it does not report observed savings or stockout reductions."
+def _finding_card(item: dict) -> str:
+    return (
+        f'<div class="finding"><span class="f-tag">{item["tag"]}</span>'
+        f'<div class="f-head">{item["headline"]}</div>'
+        f'<div class="f-evid">{item["evidence"]}</div>'
+        f'<div class="f-act"><b>Do next:</b> {item["action"]}</div></div>'
     )
-    region_count = len(strained)
+
+
+def _findings_panel(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
+    st.markdown("### Key findings and recommended actions")
     st.caption(
-        f"Scenario population: {region_count} filtered high-strain regions (CSI > 50). "
-        "Change filters to explore a different set of regions."
+        "Calculated from your selected regions and time window. They update when you change a filter."
     )
-    if region_count == 0:
-        st.info("No filtered regions exceed a strain score of 50.")
+    findings = insights.compute_findings(
+        profile, data["system_profile"], master,
+        data["feature_importance"], data["ml_metrics"], STRAIN_DRIVERS,
+    )
+    if not findings:
+        st.info("No regions match the selected filters.")
         return
+    lead, more = findings[:3], findings[3:]
+    for column, item in zip(st.columns(len(lead)), lead):
+        column.markdown(_finding_card(item), unsafe_allow_html=True)
+    with st.expander("More findings and the prioritised action plan"):
+        if more:
+            for column, item in zip(st.columns(len(more)), more):
+                column.markdown(_finding_card(item), unsafe_allow_html=True)
+        st.markdown("**Which regions to act on first, and how**")
+        st.dataframe(
+            insights.action_plan(profile), hide_index=True, width="stretch",
+            column_config={
+                "People (M)": st.column_config.NumberColumn(format="%.1f"),
+                "Avg strain": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f"),
+            },
+        )
+        st.caption("Flags come from the engine's triage rules. See Compare regions for the region-level list.")
 
-    def apply_assumption_preset() -> None:
-        preset_values = {
-            "Baseline assumptions": (35, 35, 18),
-            "Waste reduction focus": (60, 35, 18),
-            "Resilience and energy focus": (45, 60, 35),
-        }
-        waste_value, buffer_value, energy_value = preset_values[
-            st.session_state["supply_assumption_preset"]
-        ]
-        st.session_state["supply_waste_reduction"] = waste_value
-        st.session_state["supply_buffer_days"] = buffer_value
-        st.session_state["supply_energy_gain"] = energy_value
 
-    controls, results = st.columns([1, 1.25], gap="large")
-    with controls:
-        st.markdown("#### Assumed operational inputs")
+def _money(value: float) -> str:
+    for limit, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "k")):
+        if abs(value) >= limit:
+            return f"USD {value / limit:,.1f}{suffix}"
+    return f"USD {value:,.0f}"
+
+
+def _fmt_wait_change(value: float, unit: str = "") -> str:
+    if np.isnan(value):
+        return "n/a"
+    if abs(value) < 0.005:
+        return "≈ 0" + unit
+    return f"{value:+.2f}{unit}"
+
+
+def _apply_sdg_preset() -> None:
+    waste_value, buffer_value, energy_value = {
+        "Baseline assumptions": (35, 35, 18),
+        "Waste reduction focus": (60, 35, 18),
+        "Resilience and energy focus": (45, 60, 35),
+    }[st.session_state["supply_assumption_preset"]]
+    st.session_state["supply_waste_reduction"] = waste_value
+    st.session_state["supply_buffer_days"] = buffer_value
+    st.session_state["supply_energy_gain"] = energy_value
+
+
+def _sdg12_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
+    st.markdown("### SDG 12: supply availability, waste and sustainability")
+    st.markdown(
+        '<div class="note"><b>Observed vs. assumed.</b> Strain, spending, staffing and bed capacity come '
+        'from the competition dataset. The dataset has no inventory, procurement, stockout or energy '
+        'records, so waste, buffer-stock and energy figures are modelled from the assumptions on the left '
+        'and shown as conservative, base and optimistic cases. They are not observed savings.</div>',
+        unsafe_allow_html=True,
+    )
+    st.write("")
+    strained = profile.loc[profile["CSI"] > 50]
+    region_count = len(strained)
+    if region_count == 0:
+        st.info("No filtered regions exceed a strain score of 50. Change the filters to explore a different set.")
+        return
+    existing_beds = float((strained["beds_per_1000"] * strained["population_thousands"]).sum())
+    top = st.columns(4)
+    top[0].metric("High-strain regions (CSI > 50)", f"{region_count}")
+    top[1].metric("People covered", f"{strained['population_thousands'].sum() / 1000:,.1f} M")
+    top[2].metric("Avg. strain score", f"{strained['CSI'].mean():.1f} / 100")
+    top[3].metric("Avg. elective wait", f"{strained['elective_wait_weeks'].mean():.1f} weeks")
+
+    controls, results = st.columns([1, 1.45], gap="large")
+    with controls.container(border=True):
+        st.markdown("#### Assumptions you can change")
         st.selectbox(
             "Scenario preset",
             ["Baseline assumptions", "Waste reduction focus", "Resilience and energy focus"],
             key="supply_assumption_preset",
-            on_change=apply_assumption_preset,
+            on_change=_apply_sdg_preset,
         )
-        st.markdown("#### Assumed inventory inputs")
-        budget_per_region = st.number_input(
-            "Annual inventory spend per region (USD)",
-            min_value=0,
-            max_value=1_000_000_000,
-            value=5_000_000,
-            step=100_000,
-            key="supply_budget",
+        for _key, _val in (("supply_waste_reduction", 35), ("supply_buffer_days", 35), ("supply_energy_gain", 18)):
+            st.session_state.setdefault(_key, _val)
+        st.markdown("**Inventory and waste**")
+        supply_share = st.slider(
+            "Medical supplies as a share of health spend (%)", 1, 30, 12, 1, key="supply_share",
+            help="Assumed. Applied to each region's observed spend per person times its population "
+                 "(spend per person is treated as an annual figure).",
         )
-        waste_rate = st.slider("Assumed inventory waste (%)", 0, 40, 12, 1, key="supply_waste")
-        waste_reduction = st.slider(
-            "Inventory waste reduction (%)", 0, 80, 35, 1, key="supply_waste_reduction"
-        )
-        baseline_buffer_days = st.slider(
-            "Current buffer stock coverage (days)", 1, 90, 21, 1, key="supply_base_buffer"
-        )
-        scenario_buffer_days = st.slider(
-            "Scenario buffer stock coverage (days)", 1, 180, 35, 1, key="supply_buffer_days"
-        )
-        stockout_rate = st.slider(
-            "Assumed stockout-risk baseline (%)", 0, 50, 10, 1, key="supply_stockout_risk"
-        )
-        st.markdown("#### Assumed energy inputs")
-        energy_per_region = st.slider(
-            "Annual facility energy use per region (MWh)", 100, 50000, 8000, 100,
-            key="supply_energy_use",
-        )
-        energy_gain = st.slider(
-            "Energy-efficiency gains (%)", 0, 50, 18, 1, key="supply_energy_gain"
-        )
-        carbon_factor = st.slider(
-            "Grid carbon intensity (kg CO₂e/kWh)", 0.0, 1.5, 0.40, 0.01,
-            key="supply_carbon_factor",
+        waste_rate = st.slider("Share of inventory wasted today (%)", 0, 40, 12, 1, key="supply_waste")
+        waste_reduction = st.slider("Waste reduction achieved (%)", min_value=0, max_value=80, step=1, key="supply_waste_reduction")
+        base_buffer = st.slider("Current buffer stock (days)", 1, 90, 21, 1, key="supply_base_buffer")
+        scen_buffer = st.slider("Scenario buffer stock (days)", min_value=1, max_value=180, step=1, key="supply_buffer_days")
+        stockout = st.slider("Baseline stockout risk (%)", 0, 50, 10, 1, key="supply_stockout_risk")
+        st.markdown("**Energy**")
+        energy_use = st.slider("Facility energy use per region (MWh/yr)", 100, 50000, 8000, 100, key="supply_energy_use")
+        energy_gain = st.slider("Energy-efficiency gain (%)", min_value=0, max_value=50, step=1, key="supply_energy_gain")
+        carbon = st.slider("Grid carbon intensity (kg CO₂e/kWh)", 0.0, 1.5, 0.40, 0.01, key="supply_carbon_factor")
+        st.markdown("**Reinvest savings into capacity**")
+        reinvest = st.slider("Share of waste savings reinvested in beds (%)", 0, 100, 50, 5, key="sdg_reinvest")
+        bed_cost = st.number_input(
+            "Annual cost of one extra staffed bed (USD)", min_value=10_000, max_value=2_000_000,
+            value=100_000, step=10_000, key="sdg_bed_cost",
         )
 
-    total_inventory = budget_per_region * region_count
-    modeled_waste_savings = total_inventory * waste_rate / 100 * waste_reduction / 100
-    buffer_risk_reduction = (
-        max(0.0, 1.0 - baseline_buffer_days / scenario_buffer_days)
-        if scenario_buffer_days > baseline_buffer_days
-        else 0.0
-    )
-    modeled_risk_reduction = stockout_rate * buffer_risk_reduction
-    extra_buffer_working_capital = (
-        total_inventory
-        * (scenario_buffer_days - baseline_buffer_days)
-        / 365.0
-    )
-    total_energy = energy_per_region * region_count
-    energy_saved = total_energy * energy_gain / 100
-    emissions_avoided = energy_saved * carbon_factor
+    total_inventory = float(
+        (strained["health_spend_per_capita_usd"] * strained["population_thousands"] * 1000).sum()
+    ) * supply_share / 100
+    curve = insights.bed_response_curve(data["model_pipeline"], master, strained["system_id"])
+    cases = {"Conservative": 0.5, "Base": 1.0, "Optimistic": 1.5}
+    outcomes = {}
+    for name, factor in cases.items():
+        out = insights.sdg12_outcomes(
+            region_count, total_inventory, waste_rate, min(100.0, waste_reduction * factor),
+            base_buffer, scen_buffer, stockout, energy_use, min(100.0, energy_gain * factor),
+            carbon, bed_cost, reinvest / 100,
+        )
+        out["bed_pct"] = out["beds_funded"] / existing_beds * 100 if existing_beds > 0 else 0.0
+        if len(curve):
+            used = min(out["bed_pct"], float(curve["bed_increase_pct"].max()))
+            out["wait_change"] = insights.wait_at(curve, used) - insights.wait_at(curve, 0)
+        else:
+            out["wait_change"] = float("nan")
+        outcomes[name] = out
 
-    with results:
-        st.markdown("#### Illustrative scenario outputs")
-        st.caption(
-            "These are calculated from the assumptions at left, not measured system outcomes."
-        )
-        metrics = st.columns(2)
-        metrics[0].metric("Modeled waste cost avoided", f"${modeled_waste_savings:,.0f}")
-        metrics[1].metric("Stockout-risk reduction proxy", f"{modeled_risk_reduction:.1f} pp")
-        metrics[0].metric("Energy use reduced", f"{energy_saved:,.0f} MWh")
-        metrics[1].metric("Emissions avoided", f"{emissions_avoided:,.1f} tCO₂e")
-        st.markdown(
-            f'<div class="card"><h4>Working capital implication</h4>'
-            f'<div class="result-big">${extra_buffer_working_capital:,.0f}</div>'
-            '<div class="section-sub">Illustrative extra capital tied up in the larger buffer.</div></div>',
-            unsafe_allow_html=True,
-        )
-        st.caption(
-            "The stockout-risk proxy assumes risk varies inversely with buffer days. "
-            "This is a simplifying assumption, not a validated supply model."
-        )
+    base_out = outcomes["Base"]
+    with results.container(border=True):
+        st.markdown("#### Modelled impact in the high-strain regions (base case)")
+        cards = st.columns(2)
+        cards[0].metric("Waste cost avoided", _money(base_out["waste_avoided"]))
+        cards[1].metric("Extra staffed beds funded", f"{base_out['beds_funded']:,.0f}",
+                        delta=f"{base_out['bed_pct']:+.1f}% bed capacity")
+        cards[0].metric("Predicted elective-wait change", _fmt_wait_change(base_out["wait_change"], " weeks"))
+        cards[1].metric("Emissions avoided", f"{base_out['emissions']:,.0f} tCO₂e",
+                        delta=f"{base_out['energy_saved']:,.0f} MWh saved")
+
+        table = pd.DataFrame({
+            name: {
+                "Waste cost avoided (USD)": f"{o['waste_avoided']:,.0f}",
+                "Extra staffed beds funded": f"{o['beds_funded']:,.0f}",
+                "Bed capacity increase": f"{o['bed_pct']:.1f}%",
+                "Predicted wait change (weeks)": _fmt_wait_change(o["wait_change"]),
+                "Stockout-risk reduction (pp)": f"{o['risk_reduction_pp']:.1f}",
+                "Energy saved (MWh)": f"{o['energy_saved']:,.0f}",
+                "Emissions avoided (tCO₂e)": f"{o['emissions']:,.0f}",
+                "Extra buffer working capital (USD)": f"{o['working_capital']:,.0f}",
+            }
+            for name, o in outcomes.items()
+        })
+        st.dataframe(table, width="stretch")
+        st.caption("Conservative and optimistic cases scale the waste-reduction and energy-gain assumptions by 0.5x and 1.5x.")
+
+        if len(curve):
+            _chart_heading(
+                "From waste savings to shorter waits",
+                "Model-estimated average elective wait in the high-strain regions as bed capacity grows. "
+                "Markers show where each case lands.",
+            )
+            fig = go.Figure()
+            fig.add_scatter(
+                x=curve["bed_increase_pct"], y=curve["predicted_wait"], mode="lines",
+                name="Model estimate", line=dict(color=TEAL, width=3),
+            )
+            marker_colors = {"Conservative": MUTED, "Base": NAVY, "Optimistic": "#22A06B"}
+            for name, o in outcomes.items():
+                used = min(o["bed_pct"], float(curve["bed_increase_pct"].max()))
+                fig.add_scatter(
+                    x=[used], y=[insights.wait_at(curve, used)], mode="markers", name=name,
+                    marker=dict(size=13, color=marker_colors[name], line=dict(width=2, color="#FFFFFF")),
+                )
+            fig.update_xaxes(title="Bed capacity increase (%)")
+            fig.update_yaxes(title="Predicted avg. elective wait (weeks)")
+            show(fig, "sdg12_bed_response", h=340, unified=False)
+            st.caption(
+                "The curve comes from the random-forest model fitted to synthetic data, so it shows direction "
+                "and relative size, not a forecast. Where the curve is flat, the model sees little benefit "
+                "from beds alone."
+            )
+    st.caption(
+        "Stockout-risk reduction assumes risk falls in proportion to extra buffer days. "
+        "This is a simplifying assumption, not a validated supply model."
+    )
 
 
 def _about_tab() -> None:
@@ -1292,7 +1378,9 @@ def _about_tab() -> None:
     st.markdown(
         "HealthPulse AI is an exploratory hackathon dashboard for comparing simulated "
         "health-system capacity, strain, workforce, recovery, and disease patterns. "
-        "It is intended to make patterns easier to inspect and questions easier to ask."
+        "It is intended to make patterns easier to inspect and questions easier to ask. "
+        "The SDG 12 tab connects strain to supply availability, waste and energy use, and shows how "
+        "reinvested savings could add patient capacity."
     )
     st.markdown(
         '<div class="note"><b>Scope.</b> Competition performance data is synthetic. '
@@ -1330,21 +1418,13 @@ def _about_tab() -> None:
 
 
 def _scenario_lab_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
-    scenario = st.radio(
-        "Choose a scenario",
-        ["Elective wait estimate", "Supply and energy assumptions"],
-        horizontal=True,
-        key="scenario_kind",
-    )
-    if scenario == "Elective wait estimate":
-        _wait_time_simulator_tab(data, profile, master)
-    else:
-        _supply_energy_scenarios_tab(profile)
+    _wait_time_simulator_tab(data, profile, master)
 
 
 def main() -> None:
     st.set_page_config(page_title=PAGE_TITLE, layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(EXTRA_CSS, unsafe_allow_html=True)
     data = get_dashboard_data()
     master = data["master_df"]
     profile = data["system_profile"]
@@ -1360,10 +1440,9 @@ def main() -> None:
     filtered_profile = selected_profile
 
     st.markdown(
-        f'<div class="hero"><div><span class="eyebrow">Hackathon demo · synthetic data</span>'
-        f'<h1>{PAGE_TITLE}</h1><p>{SUBTITLE}. Explore where simulated regions show '
-        f'capacity strain, compare recovery patterns, and test hypothetical scenarios. '
-        f'This is not for real clinical or procurement decisions.</p></div>'
+        f'<div class="hero"><div><span class="eyebrow">Hackathon demo · Health Track · SDG 12 · synthetic data</span>'
+        f'<h1>{PAGE_TITLE}</h1><p>{SUBTITLE}. Synthetic data for demonstration, '
+        f'not for real clinical or procurement decisions.</p></div>'
         f'<div class="hero-meta">Viewing<br><b>{start:%b %Y} – {end:%b %Y}</b><br>'
         f'{len(filtered_profile)} of {len(profile)} simulated regions</div></div>',
         unsafe_allow_html=True,
@@ -1393,10 +1472,12 @@ def main() -> None:
             "Pandemic recovery",
             "Disease trends",
             "Scenario lab",
+            "SDG 12: Supply & waste",
             "About",
         ]
     )
     with tabs[0]:
+        _findings_panel(data, filtered_profile, filtered_master)
         _overview_tab(filtered_profile, filtered_master)
     with tabs[1]:
         _region_inspector_tab(data, filtered_profile, filtered_master)
@@ -1410,6 +1491,8 @@ def main() -> None:
     with tabs[4]:
         _scenario_lab_tab(data, filtered_profile, filtered_master)
     with tabs[5]:
+        _sdg12_tab(data, filtered_profile, filtered_master)
+    with tabs[6]:
         _about_tab()
 
     st.divider()
