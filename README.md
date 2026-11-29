@@ -11,24 +11,37 @@ HealthPulse AI is an interactive hackathon demonstration for exploring simulated
 - Annual workforce survey observations.
 - Interactive filters, charts, downloadable investigation flags, and scenario controls.
 - A Random Forest elective-wait estimator evaluated on later years of the synthetic dataset.
+- An optional CSV upload for exploring a user's own region-level data.
 
 Country names and some reference attributes make the scenario easier to navigate; the health-system regions and performance figures are simulated. Do not cite dashboard values as real-world statistics.
 
 ## Explore the dashboard
 
-The app opens on a landing page. Select **Open the dashboard** to enter the explorer. The sidebar filters regions and countries and sets the observation window.
+The app opens with a short guide explaining what the dashboard can and cannot tell you. Select **Open the dashboard** to explore. The dashboard uses short prompts and plain-language descriptions to help you choose a view, understand the charts, and treat findings as questions to investigate—not instructions.
+
+Use the sidebar to choose a world region, income group, or country. Less-used filters are under **More filters**. Choose a ready-made time period or set a custom quarter range. Leave filters blank to include everything, or select **Show all regions and dates** to reset them.
 
 | Section | What you can explore |
 | --- | --- |
-| **Overview** | Key findings, region rankings, spending versus elective waits, and a quarterly strain heatmap. |
-| **Explore a region** | A selected region's scorecard, six score parts, quarterly timeline, and downloadable review list. |
-| **Pandemic timeline** | Country comparisons, a UK versus EU-member average, and changes in waits across pandemic periods. |
-| **Health trends** | Simulated health measures by world region and year. |
-| **Try a wait-time change** | Change a region's example staffing, capacity, spending, and other values; compare the model's estimates. |
+| **Overview** | Read simple notes about patterns, rank regions by strain, waiting time, or balance within an income group, compare spending with waits, and open the quarterly strain heatmap. |
+| **Explore a region** | Pick a region to see its scorecard, six strain measures, timeline, and a searchable review list with a CSV download. |
+| **Pandemic timeline** | Compare countries and the UK with the EU-member average, and see how waits changed across pandemic periods. |
+| **Health trends** | Compare simulated disease measures across world regions and years. |
+| **Try a wait-time change** | Load example values from a region, adjust staffing, capacity, or spending, and compare the model's estimated wait with the baseline. |
 | **Supply and energy** | Change assumed waste, stock, energy, and reinvestment inputs to explore example outcomes for regions above the demo review line. |
-| **About this demo** | Measure explanations, data notes, and limitations. |
+| **About this demo** | Read what the measures mean, where the data comes from, and what the app should not be used for. When a CSV is uploaded, this becomes **About your data**. |
 
-Investigation flags are screening prompts generated from the app's rules. They are not clinical directives or validated operational priorities.
+Investigation flags are screening prompts generated from the app's rules. The list includes a plain-language reason and areas to check, and can be filtered by review level or searched by region or country. These are not clinical directives or validated operational priorities.
+
+### Use your own CSV
+
+Open **Use your own data** in the sidebar and download the CSV template. The file must have one row per region per quarter and include these required columns:
+
+`region`, `country`, `date`, `icu_occupancy_pct`, `beds_per_1000`, `ed_4hr_pct`, `elective_wait_weeks`, `health_spend_per_capita_usd`, `doctors_per_1000`, `nurses_per_1000`, `vacancy_rate_pct`, and `burnout_index`.
+
+The upload must be no larger than 25 MB and contain no more than 50,000 rows. It needs at least 10 regions and observations from 2019 or earlier, 2020–2021, and 2023 or later so the timeline and model holdout can be built. The app checks required values and ranges, and reports rows it drops or duplicate region-quarter records it removes. Optional columns—including income group, WHO region, area type, population, and disease measures—enable additional filters and charts; views that depend on omitted columns may be sparse.
+
+In upload mode, the same scoring and scenario tools use the uploaded data, and strain scores are relative to the uploaded regions. Use aggregated, non-identifying data only; do not upload patient-level or personally identifiable information. The demo CSVs are still needed to run the default demo.
 
 ## Data files
 
@@ -75,7 +88,7 @@ python -m streamlit run app.py
 
 Open the local address printed by Streamlit, usually `http://localhost:8501`.
 
-The project root must include `app.py`, `engine.py`, `insights.py`, and `landing.py`; the five CSVs must be in `data/`. The `engine.py` file is required by the app and must be included in the repository for local or hosted runs.
+The project root must include `app.py`, `engine.py`, `insights.py`, `landing.py`, and `userdata.py`; the five demo CSVs must be in `data/`. These Python files work together and should be kept in sync. The `engine.py` file is required by the app and must be included in the repository for local or hosted runs.
 
 To check that the data loader and model initialize:
 
@@ -87,7 +100,7 @@ Expected data counts are 212 systems and 5,936 quarterly observations. The estim
 
 ## Deploy to Streamlit Community Cloud
 
-1. Push the complete project to the GitHub repository selected for deployment, including `engine.py`, `insights.py`, `landing.py`, `requirements.txt`, and the five CSVs in `data/`.
+1. Push the complete project to the GitHub repository selected for deployment, including `app.py`, `engine.py`, `insights.py`, `landing.py`, `userdata.py`, `requirements.txt`, and the five CSVs in `data/`.
 2. In Streamlit Community Cloud, select that repository and set the main file to `app.py` at the repository root.
 3. Wait for the deployment to finish, open the deployed URL, and verify that the landing page and dashboard load. Test at least one chart, the wait-time simulator, and the SDG 12 assumptions panel.
 
@@ -99,6 +112,7 @@ Do not submit a local-only URL as the hosted demo. Confirm the repository contai
 - [`engine.py`](engine.py) - data loading, analytics, model training, and prediction helper.
 - [`insights.py`](insights.py) - findings, investigation-plan helpers, and illustrative SDG 12 calculations.
 - [`landing.py`](landing.py) - introductory page and navigation into the dashboard.
+- [`userdata.py`](userdata.py) - CSV template, upload checks, and conversion of uploaded data.
 - [`requirements.txt`](requirements.txt) - Python dependencies.
 
 ## Limitations
