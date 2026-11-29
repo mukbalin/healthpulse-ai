@@ -88,7 +88,7 @@ python -m streamlit run app.py
 
 Open the local address printed by Streamlit, usually `http://localhost:8501`.
 
-The project root must include `app.py`, `engine.py`, `insights.py`, `landing.py`, and `userdata.py`; the five demo CSVs must be in `data/`. These Python files work together and should be kept in sync. The `engine.py` file is required by the app and must be included in the repository for local or hosted runs.
+The project root must include `app.py`, `engine.py`, `healthpulse_insights.py`, `landing.py`, and `userdata.py`; the five demo CSVs must be in `data/`. These Python files work together and should be kept in sync. The `engine.py` file is required by the app and must be included in the repository for local or hosted runs.
 
 To check that the data loader and model initialize:
 
@@ -100,7 +100,7 @@ Expected data counts are 212 systems and 5,936 quarterly observations. The estim
 
 ## Deploy to Streamlit Community Cloud
 
-1. Push the complete project to the GitHub repository selected for deployment, including `app.py`, `engine.py`, `insights.py`, `landing.py`, `userdata.py`, `requirements.txt`, and the five CSVs in `data/`.
+1. Push the complete project to the GitHub repository selected for deployment, including `app.py`, `engine.py`, `healthpulse_insights.py`, `landing.py`, `userdata.py`, `requirements.txt`, and the five CSVs in `data/`.
 2. In Streamlit Community Cloud, select that repository and set the main file to `app.py` at the repository root.
 3. Wait for the deployment to finish, open the deployed URL, and verify that the landing page and dashboard load. Test at least one chart, the wait-time simulator, and the SDG 12 assumptions panel.
 
@@ -110,7 +110,7 @@ Do not submit a local-only URL as the hosted demo. Confirm the repository contai
 
 - [`app.py`](app.py) - Streamlit application and dashboard interface.
 - [`engine.py`](engine.py) - data loading, analytics, model training, and prediction helper.
-- [`insights.py`](insights.py) - findings, investigation-plan helpers, and illustrative SDG 12 calculations.
+- [`healthpulse_insights.py`](healthpulse_insights.py) - findings, investigation-plan helpers, and illustrative SDG 12 calculations.
 - [`landing.py`](landing.py) - introductory page and navigation into the dashboard.
 - [`userdata.py`](userdata.py) - CSV template, upload checks, and conversion of uploaded data.
 - [`requirements.txt`](requirements.txt) - Python dependencies.

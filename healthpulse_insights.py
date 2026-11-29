@@ -1,4 +1,4 @@
-"""Findings, action plan and SDG 12 helpers for HealthPulse AI.
+"""HealthPulse-specific findings, action plan and SDG 12 helpers.
 
 Pure pandas/numpy (no Streamlit) so the maths can be tested on its own.
 Everything is computed from the dataset's observed columns, except the SDG 12
