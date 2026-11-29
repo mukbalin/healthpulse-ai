@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -9,6 +11,7 @@ import streamlit as st
 import engine
 import insights
 import landing
+import userdata
 
 
 PAGE_TITLE = "HealthPulse AI"
@@ -221,6 +224,115 @@ EXTRA_CSS = """
 @st.cache_resource
 def get_dashboard_data() -> dict:
     return engine.load_and_compute_all()
+
+
+_PHRASES = [
+    ("The health figures are simulated", "The health figures come from your upload"),
+    ("All data is simulated.", "All data comes from your upload."),
+    ("Demo data.", "Your data."),
+    ("fictional health-system regions", "health-system regions"),
+    ("made-up example", "example"),
+    ("this demo dataset", "this dataset"),
+    ("within this demo", "within this dataset"),
+    ("Simulated", "Uploaded"),
+    ("simulated", "uploaded"),
+    ("synthetic competition data", "your uploaded data"),
+    ("synthetic", "uploaded"),
+    ("fictional", ""),
+]
+
+
+def _install_text_rewriter() -> None:
+    """When the user views their own upload, swap demo wording for upload wording.
+
+    Patched once for the whole process; each call checks that session's own flag, so a
+    visitor looking at the demo data never sees the changed text.
+    """
+    from streamlit.delta_generator import DeltaGenerator
+
+    if getattr(DeltaGenerator, "_hp_rewriter", False):
+        return
+
+    def wrap(original):
+        def inner(self, body=None, *args, **kwargs):
+            if isinstance(body, str) and st.session_state.get("user_mode"):
+                for old, new in _PHRASES:
+                    body = body.replace(old, new)
+            return original(self, body, *args, **kwargs)
+        inner.__name__ = original.__name__
+        return inner
+
+    def wrap_module(original):
+        def inner(body=None, *args, **kwargs):
+            if isinstance(body, str) and st.session_state.get("user_mode"):
+                for old, new in _PHRASES:
+                    body = body.replace(old, new)
+            return original(body, *args, **kwargs)
+        inner.__name__ = getattr(original, "__name__", "inner")
+        return inner
+
+    for name in ("markdown", "caption", "info", "warning", "success", "subheader", "header"):
+        setattr(DeltaGenerator, name, wrap(getattr(DeltaGenerator, name)))
+        setattr(st, name, wrap_module(getattr(st, name)))
+    DeltaGenerator._hp_rewriter = True
+
+
+@st.cache_resource(max_entries=3, show_spinner=False)
+def _load_user_data(raw: bytes):
+    """Validate, convert and score an uploaded CSV. Returns (data or None, errors, warnings)."""
+    try:
+        frame = pd.read_csv(io.BytesIO(raw))
+    except Exception as exc:  # unreadable or not a CSV
+        return None, [f"Could not read the file as a CSV ({type(exc).__name__})."], []
+    clean, errors, warnings = userdata.validate(frame)
+    if errors:
+        return None, errors, warnings
+    try:
+        folder = userdata.write_tables(userdata.build_tables(clean))
+        return engine.load_and_compute_all(folder), [], warnings
+    except Exception as exc:
+        return None, [
+            f"The file passed the checks but could not be scored ({type(exc).__name__}). "
+            "Check that dates, region names and numbers are consistent."
+        ], warnings
+
+
+def _sidebar_upload() -> dict | None:
+    """Optional 'bring your own data' section. Returns scored data, or None to use the demo data."""
+    opened = st.session_state.get("user_csv") is not None
+    result = None
+    with st.sidebar.expander("Use your own data", expanded=opened):
+        st.caption(
+            "Upload one CSV with a row per region per quarter. The same scores, flags and model run on it. "
+            "Nothing is stored after you close the page."
+        )
+        st.download_button(
+            "Download CSV template",
+            userdata.template_csv(),
+            file_name="healthpulse_template.csv",
+            mime="text/csv",
+            width="stretch",
+        )
+        st.caption(
+            "Needs at least 10 regions, with rows from 2019 or earlier, 2020-2021 and 2023 or later."
+        )
+        upload = st.file_uploader("Upload a CSV", type="csv", key="user_csv")
+        if upload is not None:
+            raw = upload.getvalue()
+            if len(raw) > 25_000_000:
+                st.error("File is larger than 25 MB.")
+            else:
+                with st.spinner("Checking and scoring your file..."):
+                    data, errors, warnings = _load_user_data(raw)
+                for message in errors:
+                    st.error(message)
+                for message in warnings:
+                    st.warning(message)
+                if data is not None:
+                    n = len(data["system_profile"])
+                    st.success(f"Loaded {n} regions. Showing your data.")
+                    result = data
+    return result
 
 
 def _apply_filters(frame: pd.DataFrame, selections: dict) -> pd.DataFrame:
@@ -1023,6 +1135,7 @@ def _investigation_flags_tab(profile: pd.DataFrame) -> None:
     )
     query = st.text_input("Search by region or country", key="flag_search")
     flags = profile.copy()
+    flags["Why flagged"] = insights.explain_regions(profile).reindex(flags.index)
     if selected_priority != "All":
         flags = flags.loc[
             flags["Priority_Level"] == priority_values[selected_priority]
@@ -1062,6 +1175,7 @@ def _investigation_flags_tab(profile: pd.DataFrame) -> None:
         "Wait change since acute period (%)",
         "Suggested review level",
         "Focus Area",
+        "Why flagged",
         "What to check",
     ]
     st.caption(f"{len(flags)} simulated regions match this screening view.")
@@ -1492,6 +1606,21 @@ def _sdg12_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
 
 
 def _about_tab() -> None:
+    if st.session_state.get("user_mode"):
+        st.markdown("### About your data")
+        st.markdown(
+            "You are viewing your own uploaded file. The same rules score every region: strain from six measures "
+            "scaled across your regions, spend-versus-wait efficiency within income group, and a Random Forest wait "
+            "estimate trained on 2022 and earlier and tested on 2023 and later."
+        )
+        st.markdown(
+            "- Scores are relative to the regions you uploaded. A score above 50 means more strained than most of them, "
+            "not that care is unsafe.\n"
+            "- Missing optional columns are filled with neutral placeholders, so some views may be sparse.\n"
+            "- Supply and energy results still use assumptions you set; they are not measured from your file.\n"
+            "- Nothing here is a forecast or an instruction for care, staffing or buying."
+        )
+        return
     st.markdown("### About this demo")
     st.markdown(
         "HealthPulse AI helps people explore simulated health-system patterns. Use it to compare regions, "
@@ -1568,10 +1697,21 @@ def main() -> None:
             landing_data = get_dashboard_data()
         landing.render(_open_dashboard, _landing_stats(landing_data))
         return
+    _install_text_rewriter()
     data = get_dashboard_data()
+    st.sidebar.button("← Back to home", on_click=_go_home, width="stretch", key="home_btn")
+    user_data = _sidebar_upload()
+    using_upload = user_data is not None
+    st.session_state["user_mode"] = using_upload
+    token = "upload" if using_upload else "demo"
+    if st.session_state.get("_data_token") != token:
+        st.session_state["_data_token"] = token
+        for stale in ("sim_baseline_region", "flag_search", "flag_priority"):
+            st.session_state.pop(stale, None)
+    if using_upload:
+        data = user_data
     master = data["master_df"]
     profile = data["system_profile"]
-    st.sidebar.button("← Back to home", on_click=_go_home, width="stretch", key="home_btn")
     filters = _sidebar_filters(master)
     selections = filters["selections"]
     start, end = filters["start"], filters["end"]
@@ -1583,12 +1723,19 @@ def main() -> None:
         filtered_master = filtered_master.loc[(dates >= start) & (dates <= end)]
     filtered_profile = selected_profile
 
+    if using_upload:
+        eyebrow = "Your uploaded data · exploratory screening"
+        subtitle = "Capacity, recovery and SDG 12 supply-and-waste explorer"
+        disclaimer = "Scores compare only the regions you uploaded. For screening and discussion, not for clinical or procurement decisions."
+    else:
+        eyebrow = "Hackathon demo · Health Track · SDG 12 · synthetic data"
+        subtitle = SUBTITLE
+        disclaimer = "Synthetic data for demonstration, not for real clinical or procurement decisions."
     st.markdown(
-        f'<div class="hero"><div><span class="eyebrow">Hackathon demo · Health Track · SDG 12 · synthetic data</span>'
-        f'<h1>{PAGE_TITLE}</h1><p>{SUBTITLE}. Synthetic data for demonstration, '
-        f'not for real clinical or procurement decisions.</p></div>'
+        f'<div class="hero"><div><span class="eyebrow">{eyebrow}</span>'
+        f'<h1>{PAGE_TITLE}</h1><p>{subtitle}. {disclaimer}</p></div>'
         f'<div class="hero-meta">Viewing<br><b>{start:%b %Y} – {end:%b %Y}</b><br>'
-        f'{len(filtered_profile)} of {len(profile)} simulated regions</div></div>',
+        f'{len(filtered_profile)} of {len(profile)} {'regions' if using_upload else 'simulated regions'}</div></div>',
         unsafe_allow_html=True,
     )
     st.caption(
@@ -1597,15 +1744,22 @@ def main() -> None:
     )
     active_filter_count = sum(bool(selections[column]) for _, column, _ in FILTERS)
     st.sidebar.markdown(
-        f'<div class="explorer-count">Showing {len(filtered_profile)} of {len(profile)} simulated regions'
+        f'<div class="explorer-count">Showing {len(filtered_profile)} of {len(profile)} {"regions" if using_upload else "simulated regions"}'
         f'<span>{active_filter_count} filter groups active · {start:%b %Y} to {end:%b %Y}</span></div>',
         unsafe_allow_html=True,
     )
-    st.sidebar.markdown(
-        '<div class="explorer-note"><b>Demo data.</b> The health figures are simulated. '
-        'Use them to explore questions, not to make real care or purchasing decisions.</div>',
-        unsafe_allow_html=True,
-    )
+    if using_upload:
+        st.sidebar.markdown(
+            '<div class="explorer-note"><b>Your data.</b> Scores are relative to the regions you uploaded. '
+            'Use them to find questions to investigate, not to make care or purchasing decisions.</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.sidebar.markdown(
+            '<div class="explorer-note"><b>Demo data.</b> The health figures are simulated. '
+            'Use them to explore questions, not to make real care or purchasing decisions.</div>',
+            unsafe_allow_html=True,
+        )
 
     _render_kpis(selected_master, end)
     st.caption(
@@ -1621,7 +1775,7 @@ def main() -> None:
             "Health trends",
             "Try a wait-time change",
             "Supply and energy",
-            "About this demo",
+            "About your data" if using_upload else "About this demo",
         ]
     )
     with tabs[0]:
@@ -1644,7 +1798,10 @@ def main() -> None:
         _about_tab()
 
     st.divider()
-    st.caption(f"{engine.SYNTHETIC_FOOTER} {FOOTER_NOTE}")
+    if using_upload:
+        st.caption("Source: your uploaded file. Scores are relative to the uploaded regions. " + FOOTER_NOTE)
+    else:
+        st.caption(f"{engine.SYNTHETIC_FOOTER} {FOOTER_NOTE}")
 
 
 if __name__ == "__main__":
