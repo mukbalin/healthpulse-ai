@@ -84,87 +84,86 @@ ECG = (
 )
 
 PROBLEMS = [
-    ("🔥", "Where is the pressure?",
-     "One strain score from 0 to 100 combines ICU load, bed shortages, ER delays, waiting lists, staff vacancies and burnout, "
-     "so you can spot struggling regions at a glance."),
-    ("📈", "How well did regions recover?",
-     "Compare regions and countries before, during and after the pandemic to see who bounced back and who is still behind."),
-    ("♻️", "Where are supplies wasted?",
-     "SDG 12: estimate how much medical supply waste and energy use could be cut, and how those savings could pay for extra hospital beds."),
+    ("🔥", "Where is pressure highest?",
+     "A score combines six scaled measures, including ICU use, waits and staff vacancies. Use it to spot patterns in this simulated dataset, not to judge a real hospital."),
+    ("📈", "How did things change?",
+     "Compare simulated regions and countries across the pandemic years. The charts show patterns, but they do not explain what caused them."),
+    ("♻️", "What might new assumptions show?",
+     "Try made-up supply and energy inputs to see possible results. These are examples, not measured savings."),
 ]
 
 STEPS = [
-    ("Pick who to look at", "Use the filters on the left to choose regions, countries or a time period. Leave them empty to see everything."),
-    ("Read the key findings", "The Overview opens with findings in plain language, each with a suggested next action."),
-    ("Explore the tabs", "Compare regions, check pandemic recovery and disease trends. Hover over any chart to see exact numbers."),
-    ("Try a what-if", "In Scenario lab and SDG 12, move the sliders to test changes to staffing, beds, waste and energy."),
+    ("Choose what to see", "Use the filters on the left to pick a country, region or time period. Leave them blank to see all the data."),
+    ("Start with Overview", "Check the summary cards and rankings. They point out patterns worth a closer look."),
+    ("Explore one region", "Open Explore a region to see its measures and how they changed over time."),
+    ("Try an example", "Use Try a wait-time change or Supply and energy to change pretend values. The results are not real-world forecasts."),
 ]
 
 FEATURES = {
     "📊 Overview": (
-        "The big picture on one screen",
-        ["See the headline numbers for strain, waiting times, ICU use and staffing",
-         "Read key findings with a suggested next action",
-         "Rank the most strained regions and spot patterns in spending"],
-        "Look for the red bars in the ranking. Those are the regions in most trouble.",
+        "A quick summary of the selected data",
+        ["See average strain, waits, ICU use and staff vacancies",
+         "Read simple notes about patterns in the data",
+         "Rank regions or compare spending and waits"],
+        "Pick a ranking measure and change how many regions appear.",
     ),
-    "🗺️ Compare regions": (
-        "Look closely at one region",
-        ["Pick any region and see what is driving its strain",
-         "Follow its quarterly timeline through the pandemic",
-         "Open the flagged list of regions to review and download it"],
-        "Pick a region and compare its bars with the average of all regions.",
+    "🗺️ Explore a region": (
+        "Take a closer look at one region",
+        ["Choose a region and see its key measures",
+         "Compare six parts of its strain score with the average",
+         "Open the review list and download it if useful"],
+        "Choose a region, then compare its bars with the filtered average.",
     ),
-    "📈 Pandemic recovery": (
-        "Who bounced back, and who did not",
-        ["Compare up to four countries side by side",
-         "See how waiting times changed from the peak to now",
-         "Check which regions recovered the most"],
-        "Compare the United Kingdom with Germany and France.",
+    "📈 Pandemic timeline": (
+        "Compare country and pandemic-period patterns",
+        ["Compare up to four countries",
+         "See how waits changed across pandemic periods",
+         "Compare the UK with the EU-member average"],
+        "Choose two or more countries to draw their lines.",
     ),
-    "🦠 Disease trends": (
-        "How illness is changing over time",
-        ["Track respiratory illness, heart disease, diabetes and cancer",
-         "See each WHO region as its own line",
-         "Switch measures to see which regions are rising fastest"],
-        "Change the measure and watch which line climbs highest.",
+    "🦠 Health trends": (
+        "Explore health measures by WHO region",
+        ["Choose respiratory illness, heart disease, diabetes or cancer",
+         "Compare yearly lines across regions",
+         "Remember: these measures are simulated"],
+        "Choose a measure from the list above the chart.",
     ),
-    "🧪 Scenario lab": (
-        "Test a change before imagining it",
-        ["Change staffing, beds and spending with sliders",
-         "See the predicted waiting time before and after",
-         "Use quick presets such as Balanced improvement"],
-        "Click Staffing reinforcement and watch the predicted wait change.",
+    "🧪 Try a wait-time change": (
+        "Try a pretend waiting-time change",
+        ["Start with values from one region",
+         "Change staffing, beds and other inputs",
+         "Compare the model's estimate with the starting estimate"],
+        "Try a preset, then look at how the estimate changes.",
     ),
-    "♻️ SDG 12: Supply & waste": (
-        "Less waste, more capacity",
-        ["Estimate waste and energy savings from simple assumptions",
-         "See how many extra beds the savings could fund",
-         "Compare cautious, base and optimistic cases"],
-        "Raise Waste reduction achieved and watch the extra beds grow.",
+    "♻️ Supply and energy": (
+        "Explore supply and energy assumptions",
+        ["Change assumed waste, stock and energy values",
+         "Compare lower, middle and higher examples",
+         "See how the chosen assumptions affect the results"],
+        "Change one assumption and see which results move.",
     ),
 }
 
 LEVELS = [
-    (30, "Low", "#22A06B", "Comfortable. The system has room to absorb extra demand."),
-    (50, "Elevated", "#E2A400", "Watch closely. Some measures are getting stretched."),
-    (70, "High", "#F2711C", "Under real pressure. These regions are flagged for action."),
-    (101, "Critical", "#D92D4C", "Severely stretched. This needs urgent attention."),
+    (30, "Low", "#22A06B", "Lower relative score in this dataset. It does not prove a region has spare capacity."),
+    (50, "Elevated", "#E2A400", "Some measures are higher. Open the region view to see which ones."),
+    (70, "High", "#F2711C", "The app's review line starts at 50. Check the underlying measures before drawing conclusions."),
+    (101, "Critical", "#D92D4C", "A very high relative score in this dataset, not a real-world warning."),
 ]
 
 FAQ = [
     ("Is this real data?",
-     "No. It uses the synthetic dataset supplied for the hackathon. Patterns are illustrative and do not describe real health services."),
+     "No. The health performance, workforce and spending figures are simulated for the hackathon. They do not describe real health services."),
     ("Can I use it to make real decisions?",
-     "No. It is a demonstration tool meant to prompt questions and further investigation, not to direct clinical or procurement decisions."),
+     "No. Use it to explore ideas and ask questions. Do not use it to make decisions about patients, staffing or buying supplies."),
     ("How is the strain score worked out?",
-     "It is the average of six measures (ICU occupancy, bed shortage, ER 4-hour delays, elective waiting time, staff vacancies and burnout), each scaled from 0 to 100."),
+     "It combines six measures: ICU use, bed capacity, emergency waits, planned-care waits, staff vacancies and burnout. Each is scaled for this dataset. A higher score means a higher relative score here, not a medical warning."),
     ("What is SDG 12 and why is it here?",
-     "Sustainable Development Goal 12 is about responsible consumption and production. Here it means less medical supply waste, less unnecessary buying, lower energy use and more capacity for patients."),
+     "It is a UN goal about using resources responsibly. This demo explores whether assumed reductions in waste and energy use could support capacity."),
     ("Where do the supply and energy numbers come from?",
-     "The dataset has no inventory or energy records, so those figures come from assumptions you can change. They are shown as cautious, base and optimistic cases, not observed savings."),
+     "The dataset has no inventory, supply or energy records. You choose example values, and the app calculates results from them. They are not measured savings."),
     ("How do I get back to this page?",
-     "Use the Back to home button at the top of the sidebar inside the dashboard."),
+     "In the dashboard, choose Back to home at the top of the left-hand menu."),
 ]
 
 
@@ -186,10 +185,10 @@ def render(on_open, stats: dict) -> None:
 
     st.markdown(
         '<div class="l-hero"><span class="l-eyebrow">Health Track · SDG 12 · Hackathon demo</span>'
-        '<div class="l-h1">See which health regions are under pressure, and <span class="hl">what could help.</span></div>'
-        '<p>HealthPulse AI brings hospital capacity, waiting times, staffing and supply data into one clear, interactive '
-        'dashboard. Find where strain is highest, how regions recovered after the pandemic, and what could change if you '
-        'adjust staffing, beds or supply waste.</p>'
+        '<div class="l-h1">Explore simulated health data and <span class="hl">try what-if changes.</span></div>'
+        '<p>Compare waiting times, staffing and hospital capacity across fictional regions. Follow changes over time, '
+        'then try example changes in the scenario tools. The health figures are simulated; supply and energy results '
+        'use assumptions you can change.</p>'
         '<div class="l-chips"><span class="l-chip">Synthetic data</span><span class="l-chip">Interactive</span>'
         '<span class="l-chip">No sign-in needed</span></div>' + ECG + '</div>',
         unsafe_allow_html=True,
@@ -198,7 +197,8 @@ def render(on_open, stats: dict) -> None:
     _cta(on_open, "cta_top")
     st.markdown(
         '<div style="text-align:center;color:#6B7C93;font-size:.85rem;margin-top:-4px">'
-        'Takes about a minute to learn. Scroll down for a quick guide.</div>',
+        '<b>Start here:</b> Open Overview to spot a pattern, Explore a region to inspect one region, '
+        'then use Try a wait-time change to explore a made-up example.</div>',
         unsafe_allow_html=True,
     )
 
@@ -206,8 +206,8 @@ def render(on_open, stats: dict) -> None:
         '<div class="l-stats">'
         f'<div class="l-stat"><b>{stats["regions"]}</b><span>simulated health regions</span></div>'
         f'<div class="l-stat"><b>{stats["years"]}</b><span>of quarterly data</span></div>'
-        f'<div class="l-stat"><b>{stats["high_strain"]}</b><span>regions above the strain threshold</span></div>'
-        f'<div class="l-stat"><b>{stats["people_m"]:,.0f} M</b><span>people covered (simulated)</span></div></div>',
+        f'<div class="l-stat"><b>{stats["high_strain"]}</b><span>regions above the demo review line</span></div>'
+        f'<div class="l-stat"><b>{stats["people_m"]:,.0f} M</b><span>population represented in the scenario</span></div></div>',
         unsafe_allow_html=True,
     )
 
@@ -231,7 +231,10 @@ def render(on_open, stats: dict) -> None:
 
     st.markdown('<div class="l-title">Take a tour of what is inside</div>'
                 '<div class="l-sub">Pick a section to see what you can do there.</div>', unsafe_allow_html=True)
-    choice = st.radio("Section", list(FEATURES), horizontal=True, label_visibility="collapsed", key="landing_tour")
+    sections = list(FEATURES)
+    if st.session_state.get("landing_tour") not in sections:
+        st.session_state["landing_tour"] = sections[0]
+    choice = st.radio("Section", sections, horizontal=True, label_visibility="collapsed", key="landing_tour")
     tagline, bullets, tryit = FEATURES[choice]
     st.markdown(
         f'<div class="l-explore"><h3>{choice}</h3><div class="tag">{tagline}</div><ul>'
@@ -240,13 +243,13 @@ def render(on_open, stats: dict) -> None:
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="l-title">Read the strain score in ten seconds</div>'
-                '<div class="l-sub">Drag the slider to see what each score means.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="l-title">What does the score mean?</div>'
+                '<div class="l-sub">Move the slider to see the guide used in this demo. It is only a comparison for this simulated dataset.</div>', unsafe_allow_html=True)
     value = st.slider("Strain score", 0, 100, 42, key="landing_strain", label_visibility="collapsed")
     name, color, meaning = _level(value)
     st.markdown(
         f'<div class="l-explore"><div class="l-gauge"><div class="l-marker" style="left:{value}%"></div></div>'
-        '<div class="l-scale"><span>0 · calm</span><span>50 · threshold</span><span>100 · overloaded</span></div>'
+        '<div class="l-scale"><span>0 · lower relative score</span><span>50 · demo review line</span><span>100 · higher relative score</span></div>'
         f'<div style="margin-top:14px;font-size:1.05rem;color:#12263F"><span class="l-level" style="background:{color}">{name}</span>'
         f'<b>{value} / 100.</b> {meaning}</div></div>',
         unsafe_allow_html=True,
@@ -259,7 +262,7 @@ def render(on_open, stats: dict) -> None:
 
     st.markdown(
         '<div class="l-cta"><h2>Ready to explore?</h2>'
-        '<p>Start with the Key findings on the Overview, then follow whatever looks interesting.</p></div>',
+        '<p>Start with Overview, inspect a region, and treat every result as a prompt for questions.</p></div>',
         unsafe_allow_html=True,
     )
     st.write("")

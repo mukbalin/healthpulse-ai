@@ -25,12 +25,12 @@ FEATURE_LABELS = {
     "area_type": "area type",
 }
 DRIVER_ACTIONS = {
-    "ICU Load": "Optimise ICU flow and step-down capacity, and agree mutual aid with neighbouring regions.",
-    "Bed Shortage": "Add or reconfigure staffed beds and reduce avoidable length of stay.",
-    "ER 4-Hr Delays": "Redesign emergency patient flow and discharge processes to cut 4-hour breaches.",
-    "Elective Backlog": "Standardise wait-list management and make fuller use of theatre and clinic time.",
-    "Staff Vacancies": "Run targeted recruitment and introduce flexible shift patterns.",
-    "Staff Burnout": "Fund burnout-reduction and retention programmes before adding more demand.",
+    "ICU Load": "Check ICU use and patient flow in the regions with higher scores.",
+    "Bed Shortage": "Check bed capacity and how long patients stay in hospital.",
+    "ER 4-Hr Delays": "Look at how patients move through emergency care.",
+    "Elective Backlog": "Review how planned-care waiting lists are managed.",
+    "Staff Vacancies": "Check staff vacancies, hiring and work schedules.",
+    "Staff Burnout": "Look at staff burnout and what support may be available.",
 }
 PRIORITY_ORDER = ["Critical Priority", "High Priority", "Medium Priority"]
 
@@ -61,18 +61,18 @@ def compute_findings(
     if len(crit):
         worst = crit.nlargest(3, "CSI")["system_name"].tolist()
         findings.append(dict(
-            tag="Capacity strain",
-            headline=(f"{len(crit)} of {n} regions ({len(crit) / n:.0%}) exceed the strain threshold of 50, "
-                      f"covering {crit['population_thousands'].sum() / 1000:.1f} million people"),
-            evidence=f"Highest strain: {_join(worst)}.",
-            action="Start with capacity optimisation (beds, ICU flow) and mutual-aid agreements with lower-strain neighbours.",
+            tag="Capacity pressure",
+            headline=(f"{len(crit)} of {n} selected regions are above this demo's review line of 50, "
+                      f"representing about {crit['population_thousands'].sum() / 1000:.1f} million people"),
+            evidence=f"Highest scores: {_join(worst)}.",
+            action="Check bed capacity and ICU use first. These scores are prompts to investigate, not instructions.",
         ))
     else:
         findings.append(dict(
-            tag="Capacity strain",
-            headline="No region in this view exceeds the strain threshold of 50",
-            evidence=f"Average strain score is {profile['CSI'].mean():.1f} out of 100.",
-            action="Keep monitoring, and widen the filters to compare against other regions.",
+            tag="Capacity pressure",
+            headline="No selected region is above this demo's review line of 50",
+            evidence=f"The average score in this view is {profile['CSI'].mean():.1f} out of 100.",
+            action="Try another country, region or time period to compare the pattern.",
         ))
 
     # 2. What separates strained regions from the rest
@@ -84,11 +84,19 @@ def compute_findings(
         label_for = {v: k for k, v in driver_cols.items()}
         if len(gaps) >= 2 and gaps.iloc[0] > 0:
             top, second = label_for[gaps.index[0]], label_for[gaps.index[1]]
+            simple_labels = {
+                "ICU Load": "ICU use",
+                "Bed Shortage": "bed capacity",
+                "ER 4-Hr Delays": "emergency delays",
+                "Elective Backlog": "planned-care waits",
+                "Staff Vacancies": "staff vacancies",
+                "Staff Burnout": "staff burnout",
+            }
             findings.append(dict(
                 tag="Strain drivers",
-                headline=(f"{top} is what most separates strained regions from the rest "
-                          f"({gaps.iloc[0]:+.0f} points on a 0 to 100 scale)"),
-                evidence=f"Next largest gap: {second} ({gaps.iloc[1]:+.0f} points).",
+                headline=(f"{simple_labels.get(top, top)} show the biggest score gap "
+                          f"({gaps.iloc[0]:+.0f} points out of 100)"),
+                evidence=f"Next biggest gap: {simple_labels.get(second, second)} ({gaps.iloc[1]:+.0f} points).",
                 action=DRIVER_ACTIONS.get(top, "Review this driver first."),
             ))
 
@@ -101,12 +109,12 @@ def compute_findings(
         if pd.notna(p) and pd.notna(a) and pd.notna(q) and p > 0:
             findings.append(dict(
                 tag="Pandemic recovery",
-                headline=(f"Elective waits peaked at {a:.1f} weeks and now average {q:.1f}, "
-                          f"{(q / p - 1) * 100:+.0f}% versus the pre-pandemic {p:.1f}"),
-                evidence=(f"{worse} of {n} regions wait longer now than at the pandemic peak." if worse
-                          else f"All {n} regions have waits at or below their pandemic peak."),
-                action=("Prioritise workforce retention and flexible scheduling in the regions that have not recovered."
-                        if worse else "Share what worked in the fastest-recovering regions."),
+                headline=(f"Waits averaged {a:.1f} weeks during the peak and {q:.1f} afterward, "
+                          f"compared with {p:.1f} before the pandemic ({(q / p - 1) * 100:+.0f}%)."),
+                evidence=(f"{worse} of {n} selected regions now have longer waits than during the peak." if worse
+                          else f"All {n} selected regions have waits at or below their peak-period average."),
+                action=("Compare staffing and wait patterns in the regions whose waits have not fallen."
+                        if worse else "Compare regions that recovered faster to see what questions they raise."),
             ))
 
     # 4. Spend without outcome (link to efficient use of resources)
@@ -120,10 +128,10 @@ def compute_findings(
             wait_prem = (sub["elective_wait_weeks"] / sub["income_group"].map(tier_wait) - 1).mean() * 100
             findings.append(dict(
                 tag="Resource efficiency",
-                headline=(f"{len(sub)} regions spend above their income-tier average and still wait longer than average"),
+                headline=(f"{len(sub)} regions spend more and still have longer waits than the average for their income group"),
                 evidence=(f"On average they spend {spend_prem:.0f}% more per person and wait {wait_prem:.0f}% longer "
-                          "than their tier."),
-                action="Audit spend against throughput and standardise wait-list procedures before buying more capacity or supplies.",
+                          "than that group."),
+                action="Look at how spending and waiting lists are managed before assuming more spending will shorten waits.",
             ))
 
     # 5. What the wait-time model leans on
@@ -142,11 +150,10 @@ def compute_findings(
         names = [FEATURE_LABELS.get(g, g.replace("_", " ")) for g in top3.index]
         findings.append(dict(
             tag="Model signal",
-            headline=f"The wait-time model relies most on {_join(names)}",
-            evidence=(f"Together {top3.sum() / agg.sum():.0%} of its weight. Tested on 2023 to 2024: "
-                      f"error {ml_metrics['rf_mae']:.1f} weeks vs {ml_metrics['baseline_mae']:.1f} for a plain average "
-                      f"(R-squared {ml_metrics['rf_r2']:.2f})."),
-            action="Test these levers first in the Scenario lab. Treat results as indicative because the data is synthetic.",
+            headline=f"The model's wait estimates rely most on {_join(names)}",
+            evidence=(f"On later test data, its average error was {ml_metrics['rf_mae']:.1f} weeks, compared with "
+                      f"{ml_metrics['baseline_mae']:.1f} weeks for a simple baseline. The data is simulated."),
+            action="Use estimates as examples only. The model has not been tested on real health systems.",
         ))
     return findings
 

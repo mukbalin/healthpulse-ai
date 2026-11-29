@@ -21,12 +21,12 @@ The app opens on a landing page. Select **Open the dashboard** to enter the expl
 | Section | What you can explore |
 | --- | --- |
 | **Overview** | Key findings, region rankings, spending versus elective waits, and a quarterly strain heatmap. |
-| **Compare regions** | A selected region's scorecard, six strain components, quarterly timeline, and downloadable investigation flags. |
-| **Pandemic recovery** | Country comparisons, an equal-weighted UK versus EU-member benchmark, pandemic-phase wait patterns, and post-pandemic recovery. |
-| **Disease trends** | Synthetic disease measures by WHO region and year. |
-| **Scenario lab** | Adjust a region's staffing, capacity, spending, and context inputs; compare model-estimated waits with the baseline. |
-| **SDG 12: Supply & waste** | Change assumed inventory waste, buffer-stock, energy, and reinvestment inputs to explore illustrative outcomes for filtered regions with CSI above 50. |
-| **About** | Measure definitions, data notes, and limitations. |
+| **Explore a region** | A selected region's scorecard, six score parts, quarterly timeline, and downloadable review list. |
+| **Pandemic timeline** | Country comparisons, a UK versus EU-member average, and changes in waits across pandemic periods. |
+| **Health trends** | Simulated health measures by world region and year. |
+| **Try a wait-time change** | Change a region's example staffing, capacity, spending, and other values; compare the model's estimates. |
+| **Supply and energy** | Change assumed waste, stock, energy, and reinvestment inputs to explore example outcomes for regions above the demo review line. |
+| **About this demo** | Measure explanations, data notes, and limitations. |
 
 Investigation flags are screening prompts generated from the app's rules. They are not clinical directives or validated operational priorities.
 
@@ -100,7 +100,6 @@ Do not submit a local-only URL as the hosted demo. Confirm the repository contai
 - [`insights.py`](insights.py) - findings, investigation-plan helpers, and illustrative SDG 12 calculations.
 - [`landing.py`](landing.py) - introductory page and navigation into the dashboard.
 - [`requirements.txt`](requirements.txt) - Python dependencies.
-- [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) - suggested live walkthrough and speaking notes.
 
 ## Limitations
 

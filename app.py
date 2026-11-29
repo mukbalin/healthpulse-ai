@@ -12,7 +12,7 @@ import landing
 
 
 PAGE_TITLE = "HealthPulse AI"
-SUBTITLE = "Simulated health-system capacity, recovery and SDG 12 supply-and-waste explorer"
+SUBTITLE = "Explore simulated hospital capacity, waiting times, staffing and changes over time"
 SCOPE_NOTICE = (
     "Hackathon Analysis & Demonstration Tool: Explore where simulated health regions show "
     "capacity strain, compare pandemic and recovery patterns, inspect workforce and disease "
@@ -26,18 +26,18 @@ FOOTER_NOTE = (
     "direct real clinical or procurement decisions."
 )
 FILTERS = [
-    ("WHO Region", "who_region", "filter_who_region"),
-    ("Income Group", "income_group", "filter_income"),
+    ("World region", "who_region", "filter_who_region"),
+    ("Country income group", "income_group", "filter_income"),
     ("Country", "country_name", "filter_country"),
-    ("Healthcare Model", "healthcare_model", "filter_model"),
-    ("Region", "system_name", "filter_system"),
+    ("How health care is funded", "healthcare_model", "filter_model"),
+    ("Health-system region", "system_name", "filter_system"),
 ]
 PRIMARY_FILTERS = {"who_region", "income_group", "country_name"}
 TREND_METRICS = {
-    "Elective wait (weeks)": "elective_wait_weeks",
-    "Health spend per person (USD)": "health_spend_per_capita_usd",
-    "Staff vacancy rate (%)": "vacancy_rate_pct",
-    "Capacity strain score": "CSI",
+    "Planned-care wait (weeks)": "elective_wait_weeks",
+    "Health spending per person (USD)": "health_spend_per_capita_usd",
+    "Staff vacancies (%)": "vacancy_rate_pct",
+    "Strain score": "CSI",
 }
 DISEASE_METRICS = {
     "Respiratory Illness": "respiratory_illness_pct",
@@ -53,20 +53,28 @@ STRAIN_DRIVERS = {
     "Staff Vacancies": "norm_vacancy_rate",
     "Staff Burnout": "norm_burnout",
 }
+STRAIN_DRIVER_LABELS = {
+    "ICU Load": "ICU beds in use",
+    "Bed Shortage": "Bed capacity",
+    "ER 4-Hr Delays": "Emergency delays",
+    "Elective Backlog": "Planned-care waits",
+    "Staff Vacancies": "Staff vacancies",
+    "Staff Burnout": "Staff burnout",
+}
 MODEL_NUMERIC_INPUTS = [
-    ("beds_per_1000", "Beds per 1,000"),
-    ("icu_occupancy_pct", "ICU occupancy (%)"),
-    ("ed_4hr_pct", "ER within 4 hours (%)"),
-    ("health_spend_per_capita_usd", "Spend per capita (USD)"),
-    ("doctors_per_1000", "Doctors per 1,000"),
-    ("nurses_per_1000", "Nurses per 1,000"),
-    ("vacancy_rate_pct", "Staff vacancy (%)"),
-    ("burnout_index", "Burnout index"),
+    ("beds_per_1000", "Hospital beds per 1,000 people"),
+    ("icu_occupancy_pct", "ICU beds in use (%)"),
+    ("ed_4hr_pct", "Emergency patients seen within 4 hours (%)"),
+    ("health_spend_per_capita_usd", "Health spending per person (USD)"),
+    ("doctors_per_1000", "Doctors per 1,000 people"),
+    ("nurses_per_1000", "Nurses per 1,000 people"),
+    ("vacancy_rate_pct", "Staff positions vacant (%)"),
+    ("burnout_index", "Staff burnout score (0-100)"),
 ]
 MODEL_CATEGORICAL_INPUTS = [
-    ("pandemic_phase", "Pandemic phase"),
-    ("healthcare_model", "Healthcare model"),
-    ("area_type", "Area type"),
+    ("pandemic_phase", "Pandemic period"),
+    ("healthcare_model", "How health care is funded"),
+    ("area_type", "Region type"),
 ]
 PHASE_COLORS = {
     "Pre-Pandemic": "#6B7C93",
@@ -233,13 +241,20 @@ def _reset_filters(options: dict) -> None:
 def _sidebar_filters(master: pd.DataFrame) -> dict:
     st.sidebar.markdown(
         '<div class="explorer-header"><span class="eyeline">HealthPulse AI · Data explorer</span>'
-        '<strong>Explore the data</strong><small>Refine the simulated systems and observation window.</small></div>',
+        '<strong>Choose what to see</strong><small>Pick a place and time period. Leave choices blank to include everything.</small></div>',
         unsafe_allow_html=True,
     )
-    st.sidebar.markdown('<div class="side-section">01 · Filter systems</div>', unsafe_allow_html=True)
+    st.sidebar.markdown('<div class="side-section">01 · Choose regions</div>', unsafe_allow_html=True)
     options = {
         column: sorted(master[column].dropna().unique().tolist())
         for _, column, _ in FILTERS
+    }
+    filter_help = {
+        "who_region": "Group regions by the World Health Organization's broad world regions.",
+        "income_group": "Choose a country income group used in the competition dataset.",
+        "country_name": "Choose one or more countries.",
+        "healthcare_model": "Choose the simplified way health care is funded in the scenario.",
+        "system_name": "Choose one or more fictional health-system regions.",
     }
     selections = {}
     more = None
@@ -263,9 +278,9 @@ def _sidebar_filters(master: pd.DataFrame) -> dict:
             options[column],
             key=key,
             placeholder="All",
-            help="Leave empty to include every available option.",
+            help=f"{filter_help[column]} Leave blank to include every option.",
         )
-    st.sidebar.markdown('<div class="side-section">02 · Observation window</div>', unsafe_allow_html=True)
+    st.sidebar.markdown('<div class="side-section">02 · Choose a time period</div>', unsafe_allow_html=True)
     dates = sorted(pd.to_datetime(master["quarter_start_date"].dropna().unique()))
     if not dates:
         start, end = None, None
@@ -279,22 +294,28 @@ def _sidebar_filters(master: pd.DataFrame) -> dict:
             "Last 12 months": (max(earliest, latest - pd.DateOffset(months=9)), latest),
             "Custom range": None,
         }
-        preset = st.sidebar.selectbox("Choose a period", list(presets), key="time_preset")
+        preset = st.sidebar.selectbox(
+            "Time period",
+            list(presets),
+            key="time_preset",
+            help="Choose a ready-made date range or select Custom range.",
+        )
         if preset == "Custom range":
             selected = st.sidebar.select_slider(
-                "Quarter range",
+                "From quarter to quarter",
                 options=dates,
                 value=(earliest, latest),
                 format_func=lambda value: (
                     f"{pd.Timestamp(value).year} Q{pd.Timestamp(value).quarter}"
                 ),
                 key="custom_quarter_range",
+                help="Drag the ends of the slider to choose the first and last quarter.",
             )
             start, end = pd.Timestamp(selected[0]), pd.Timestamp(selected[1])
         else:
             start, end = presets[preset]
     st.sidebar.button(
-        "Reset filters",
+        "Show all regions and dates",
         on_click=_reset_filters,
         args=(options,),
         width="stretch",
@@ -426,10 +447,10 @@ def _render_kpis(master: pd.DataFrame, end: pd.Timestamp | None) -> None:
     previous = previous_rows.iloc[-1] if not previous_rows.empty else None
     strain_now = float(latest["CSI"])
     metrics = [
-        ("System Strain Score", "CSI", "CSI", "points", True),
-        ("Avg. Elective Wait", "elective_wait_weeks", "elective_wait_weeks", "weeks", True),
-        ("ICU Occupancy", "icu_occupancy_pct", "icu_occupancy_pct", "%", True),
-        ("Staff Vacancy", "vacancy_rate_pct", "vacancy_rate_pct", "%", True),
+        ("Average strain score", "CSI", "CSI", "points", True),
+        ("Average planned-care wait", "elective_wait_weeks", "elective_wait_weeks", "weeks", True),
+        ("ICU beds in use", "icu_occupancy_pct", "icu_occupancy_pct", "%", True),
+        ("Staff positions vacant", "vacancy_rate_pct", "vacancy_rate_pct", "%", True),
     ]
     html = '<div class="kpi-grid">'
     for label, metric_key, column, units, lower_is_better in metrics:
@@ -473,7 +494,7 @@ def _render_kpis(master: pd.DataFrame, end: pd.Timestamp | None) -> None:
     )
     count_series = system_history["high_strain"].tail(12)
     html += (
-        '<div class="kpi"><div class="lab">High-Strain Regions</div>'
+        '<div class="kpi"><div class="lab">Regions above review line</div>'
         f'<div class="val">{high_now}</div><div class="dlt {count_state}">{count_detail}</div>'
         f'{_sparkline(count_series, {"good": "#1B8A5A", "bad": "#D92D4C", "flat": MUTED}[count_state])}</div>'
     )
@@ -482,22 +503,22 @@ def _render_kpis(master: pd.DataFrame, end: pd.Timestamp | None) -> None:
 
 
 def _overview_tab(profile: pd.DataFrame, master: pd.DataFrame) -> None:
-    st.markdown("### Where to look first")
+    st.markdown("### Start here: spot a pattern")
     st.caption(
-        "Rank regions by one operational measure, then use the scatter plot to explore "
-        "spending and waiting-time patterns."
+        "Choose a ranking to find regions to inspect. These are patterns in simulated data, not real-world ratings."
     )
     left, right = st.columns([1.5, 1])
     with left:
         ranking = st.radio(
             "Rank regions by",
             [
-                "Highest Strain Score",
-                "Longest Elective Wait (Weeks)",
-                "Best Within-Tier Value (Efficiency Score)",
+                "Highest strain score",
+                "Longest planned-care wait",
+                "Best balance for its income group",
             ],
             horizontal=True,
             label_visibility="collapsed",
+            help="The balance option compares spending and planned-care waits with the average for the same income group.",
         )
         top_n = st.slider("Regions shown", min_value=5, max_value=25, value=10, step=1)
     if profile.empty or master.empty:
@@ -526,9 +547,9 @@ def _overview_tab(profile: pd.DataFrame, master: pd.DataFrame) -> None:
         how="inner",
     )
     rank_column = {
-        "Highest Strain Score": "CSI",
-        "Longest Elective Wait (Weeks)": "elective_wait_weeks",
-        "Best Within-Tier Value (Efficiency Score)": "Efficiency_Score",
+        "Highest strain score": "CSI",
+        "Longest planned-care wait": "elective_wait_weeks",
+        "Best balance for its income group": "Efficiency_Score",
     }[ranking]
     top = chart_profile.nlargest(top_n, rank_column).sort_values(rank_column)
     bar_colors = (
@@ -565,8 +586,8 @@ def _overview_tab(profile: pd.DataFrame, master: pd.DataFrame) -> None:
         show(fig, "overview_rank", h=max(340, top_n * 28), legend=False)
     with right:
         _chart_heading(
-            "Spend and elective waits",
-            "Hover on a region to see workforce and bed capacity measures.",
+            "Does spending line up with waiting time?",
+            "Each dot is a simulated region. Hover for staff and bed details. A pattern does not prove one measure causes another.",
         )
         fig = px.scatter(
             chart_profile,
@@ -585,8 +606,8 @@ def _overview_tab(profile: pd.DataFrame, master: pd.DataFrame) -> None:
                 "elective_wait_weeks": ":.1f",
             },
             labels={
-                "health_spend_per_capita_usd": "Spend per capita (USD)",
-                "elective_wait_weeks": "Elective wait (weeks)",
+                "health_spend_per_capita_usd": "Health spending per person (USD)",
+                "elective_wait_weeks": "Planned-care wait (weeks)",
                 "income_group": "Income group",
                 "country_name": "Country",
             },
@@ -597,8 +618,8 @@ def _overview_tab(profile: pd.DataFrame, master: pd.DataFrame) -> None:
     if not master.empty:
         with st.expander("Quarterly strain heatmap: every region, every quarter"):
             _chart_heading(
-                "Quarterly strain heatmap",
-                "Each cell shows the system's mean strain score in that quarter; hover for the exact value.",
+                "Strain score by region and quarter",
+                "Each square shows one region's average score that quarter. The colors compare values within this demo dataset.",
             )
             heat = master.groupby(
                 ["system_name", "quarter_start_date"], as_index=False, observed=True
@@ -627,7 +648,10 @@ def _region_inspector_tab(
     profile: pd.DataFrame,
     master: pd.DataFrame,
 ) -> None:
-    st.markdown("### Inspect one simulated region")
+    st.markdown("### Explore one simulated region")
+    st.caption(
+        "Choose a region to see its measures, compare score components with the filtered average, and follow changes over time."
+    )
     if profile.empty:
         st.info("No regions match the selected filters.")
         return
@@ -638,13 +662,18 @@ def _region_inspector_tab(
     if st.session_state.get(inspector_key) not in names:
         st.session_state[inspector_key] = names[default_index]
     selected_name = st.selectbox(
-        "Search and select a region",
+        "Choose a region",
         names,
         key=inspector_key,
+        help="Type part of a region name to find it.",
     )
     row = _get_profile_row(profile, selected_name)
 
-    flag = row["Priority_Level"]
+    flag = {
+        "Critical Priority": "Critical",
+        "High Priority": "High",
+        "Medium Priority": "Medium",
+    }.get(row["Priority_Level"], row["Priority_Level"])
     rank_rows = profile.loc[profile["income_group"] == row["income_group"]]
     efficiency_rank = int(
         rank_rows["Efficiency_Score"].rank(ascending=False, method="min").loc[row.name]
@@ -663,32 +692,33 @@ def _region_inspector_tab(
         ]
     ].mean()
     score_items = [
-        ("Investigation Flag", flag),
-        ("Strain Score", f"{period['CSI']:.1f} / 100"),
-        ("Elective Wait", f"{period['elective_wait_weeks']:.1f} weeks"),
-        ("ICU Occupancy", f"{period['icu_occupancy_pct']:.1f}%"),
-        ("Staff Vacancy", f"{period['vacancy_rate_pct']:.1f}%"),
-        ("Burnout Index", f"{period['burnout_index']:.1f}"),
-        ("Within-Tier Efficiency Rank", f"{efficiency_rank} of {len(rank_rows)}"),
+        ("Demo review flag", flag),
+        ("Strain score", f"{period['CSI']:.1f} / 100"),
+        ("Planned-care wait", f"{period['elective_wait_weeks']:.1f} weeks"),
+        ("ICU beds in use", f"{period['icu_occupancy_pct']:.1f}%"),
+        ("Staff vacancies", f"{period['vacancy_rate_pct']:.1f}%"),
+        ("Staff burnout score", f"{period['burnout_index']:.1f}"),
+        ("Rank within income group", f"{efficiency_rank} of {len(rank_rows)}"),
     ]
     cards = st.columns(4)
     for index, (label, value) in enumerate(score_items):
         cards[index % 4].metric(label, value)
     st.caption(
         f"{row['country_name']} · {row['who_region']} · {row['income_group']} · "
-        f"{row['healthcare_model']} · {row['area_type']} · period metrics reflect the "
-        "selected time window; priority and efficiency are engine profile measures."
+        f"{row['healthcare_model']} · {row['area_type']}. Period measures use the selected dates. "
+        "The review flag is a rule-based prompt, not an instruction."
     )
 
     comparison = master[list(STRAIN_DRIVERS.values())].mean()
     driver_rows = []
     for label, column in STRAIN_DRIVERS.items():
-        driver_rows.append({"Driver": label, "Comparison": "Selected region", "Score": region_records[column].mean()})
-        driver_rows.append({"Driver": label, "Comparison": "Filtered average", "Score": comparison[column]})
+        display_label = STRAIN_DRIVER_LABELS[label]
+        driver_rows.append({"Driver": display_label, "Comparison": "Selected region", "Score": region_records[column].mean()})
+        driver_rows.append({"Driver": display_label, "Comparison": "Filtered average", "Score": comparison[column]})
     drivers = pd.DataFrame(driver_rows)
     _chart_heading(
-        "Six strain components",
-        "Engine-normalized values run from 0 to 100; higher values indicate a larger relative strain contribution.",
+        "What goes into this score?",
+        "The six bars compare this region with the filtered average. Higher bars mean a larger relative score in this dataset, not a count of events.",
     )
     fig = px.bar(
         drivers,
@@ -697,8 +727,8 @@ def _region_inspector_tab(
         color="Comparison",
         barmode="group",
         color_discrete_map={"Selected region": TEAL, "Filtered average": MUTED},
-        labels={"Score": "Normalized component score", "Driver": ""},
-        category_orders={"Driver": list(STRAIN_DRIVERS)},
+        labels={"Score": "Relative score (0-100)", "Driver": ""},
+        category_orders={"Driver": list(STRAIN_DRIVER_LABELS.values())},
     )
     show(fig, "region_driver_breakdown", h=350)
 
@@ -721,8 +751,8 @@ def _region_inspector_tab(
         "ed_4hr_pct": "ER within 4 hours (%)",
     }[timeline_metric]
     _chart_heading(
-        f"Quarterly timeline · {timeline_label}",
-        "Quarterly observations from 2018 to 2024; background bands mark the supplied pandemic phases.",
+        f"How this region changed · {timeline_label}",
+        "Each point is a quarter. The colored lines show the supplied pandemic-period labels.",
     )
     series = region_records.sort_values("quarter_start_date")
     fig = px.line(
@@ -749,12 +779,12 @@ def _pandemic_recovery_tab(
     master: pd.DataFrame,
     filtered_profile: pd.DataFrame,
 ) -> None:
-    st.markdown("### Pandemic recovery patterns")
+    st.markdown("### How did things change over time?")
     st.caption(
-        "Compare annual country trends with the simulated pandemic phases. "
-        "Values summarize competition data and do not describe real-world services."
+        "Compare yearly country averages and pandemic-period patterns in the simulated data. "
+        "These charts show what changed, not why it changed."
     )
-    st.markdown("#### Head-to-head country comparator")
+    st.markdown("#### Compare countries")
     countries = sorted(filtered_profile["country_name"].dropna().unique().tolist())
     defaults = ["United Kingdom", "Germany", "France", "New Zealand"]
     defaults = [country for country in defaults if country in countries]
@@ -771,18 +801,20 @@ def _pandemic_recovery_tab(
         ][:4]
         st.session_state[comparison_key] = selected
     selected_countries = st.multiselect(
-        "Countries to compare (choose 2–4)",
+        "Choose 2 to 4 countries",
         countries,
         max_selections=4,
         key=comparison_key,
+        help="Each country line averages the simulated regions assigned to that country.",
     )
     add_benchmark = st.toggle(
-        "Add equal-weighted UK vs. EU Members benchmark",
+        "Show UK and EU-member averages",
         value=True,
         key="uk_eu_benchmark",
+        help="Each EU country counts equally in this benchmark, even if it has more regions.",
     )
     if len(selected_countries) < 2:
-        st.info("Select at least two countries to compare.")
+        st.info("Choose at least two countries to see a comparison.")
     else:
         compare_data = filtered_master.loc[
             filtered_master["country_name"].isin(selected_countries)
@@ -820,7 +852,7 @@ def _pandemic_recovery_tab(
         for label, metric in TREND_METRICS.items():
             _chart_heading(
                 label,
-                "Country lines average the simulated regions within each country; benchmark lines give member countries equal weight.",
+                "Country lines average the simulated regions in each country. The benchmark gives each EU member country equal weight.",
             )
             fig = px.line(
                 annual,
@@ -854,8 +886,8 @@ def _pandemic_recovery_tab(
 
     st.divider()
     _chart_heading(
-        "Elective-wait trajectory by pandemic phase",
-        "Phase averages are drawn from the selected regions and selected time window.",
+        "How planned-care waits changed by period",
+        "Each point is the average wait for the selected regions in that period.",
     )
     if not filtered_master.empty:
         phase = (
@@ -881,7 +913,8 @@ def _pandemic_recovery_tab(
     else:
         st.info("No pandemic-phase observations match these filters.")
 
-    st.markdown("#### Post-pandemic recovery by region")
+    st.markdown("#### Change in waits since the acute period")
+    st.caption("A positive value means the average wait is lower after the acute period; a negative value means it is higher.")
     if not filtered_profile.empty:
         recovery = filtered_profile.sort_values("elective_wait_recovery_pct").head(25)
         fig = px.bar(
@@ -908,12 +941,16 @@ def _disease_trends_tab(
     filtered_master: pd.DataFrame,
     master: pd.DataFrame,
 ) -> None:
-    st.markdown("### Disease demand tracker")
+    st.markdown("### Health trends by world region")
     st.caption(
-        "Annual WHO-region averages from synthetic records. They are exploratory signals, "
-        "not real-world disease burden."
+        "Choose a measure to compare yearly lines. These are simulated records, not real counts of illness."
     )
-    disease_label = st.selectbox("Measure", list(DISEASE_METRICS), key="disease_metric")
+    disease_label = st.selectbox(
+        "Health measure",
+        list(DISEASE_METRICS),
+        key="disease_metric",
+        help="Cancer is shown as recorded cases per 100,000; other measures use their own units.",
+    )
     disease_column = DISEASE_METRICS[disease_label]
     if len(filtered_master) == len(master):
         disease = data["who_yearly"][["who_region", "year", disease_column]].copy()
@@ -926,7 +963,7 @@ def _disease_trends_tab(
         return
     _chart_heading(
         disease_label,
-        "Trend lines show yearly averages by WHO region for the selected systems.",
+        "Each line shows the yearly average for a WHO world region in the selected data.",
     )
     fig = px.line(
         disease,
@@ -943,10 +980,10 @@ def _disease_trends_tab(
 
 def _investigation_text(category: str) -> str:
     prompts = {
-        "Capacity Optimization": "Review ICU and bed capacity, emergency flow, and mutual-aid options.",
-        "Workforce Retention": "Review vacancy, burnout, recruitment, retention, and shift patterns.",
-        "Efficiency-Based Allocation": "Compare spending and elective throughput within the income tier; review waiting-list processes.",
-        "Continuous Improvement": "Document lower-strain practices and assess whether they transfer to similar regions.",
+        "Capacity Optimization": "Check ICU and bed capacity, emergency patient flow, and whether nearby regions can help.",
+        "Workforce Retention": "Check staff vacancies, burnout, hiring, retention, and shift patterns.",
+        "Efficiency-Based Allocation": "Compare spending and waits with the same income group; review how waiting lists are managed.",
+        "Continuous Improvement": "Note practices in lower-score regions and check whether they fit this region.",
     }
     return " ".join(
         prompts.get(item.strip(), "Review local operating context and validate the signal.")
@@ -954,22 +991,42 @@ def _investigation_text(category: str) -> str:
     )
 
 
+def _investigation_focus(category: str) -> str:
+    labels = {
+        "Capacity Optimization": "Beds and patient flow",
+        "Workforce Retention": "Staffing and retention",
+        "Efficiency-Based Allocation": "Spending and waiting lists",
+        "Continuous Improvement": "Practices to learn from",
+    }
+    return " + ".join(labels.get(item.strip(), item.strip()) for item in category.split("+"))
+
+
 def _investigation_flags_tab(profile: pd.DataFrame) -> None:
-    st.markdown("### Investigation flags")
+    st.markdown("### Regions to review")
     st.info(
-        "Exploratory screening tool: Flags simulated regions showing statistical strain or "
-        "slow post-pandemic recovery to prompt deeper investigation—not live clinical directives."
+        "This is a way to find simulated regions for a closer look. The flags come from simple rules; "
+        "they are not live warnings or instructions."
     )
+    priority_values = {
+        "All": "All",
+        "Critical": "Critical Priority",
+        "High": "High Priority",
+        "Medium": "Medium Priority",
+    }
+    if st.session_state.get("flag_priority") not in priority_values:
+        st.session_state["flag_priority"] = "All"
     selected_priority = st.radio(
-        "Filter flags",
-        ["All", "Critical Priority", "High Priority", "Medium Priority"],
+        "Show",
+        list(priority_values),
         horizontal=True,
         key="flag_priority",
     )
     query = st.text_input("Search by region or country", key="flag_search")
     flags = profile.copy()
     if selected_priority != "All":
-        flags = flags.loc[flags["Priority_Level"] == selected_priority]
+        flags = flags.loc[
+            flags["Priority_Level"] == priority_values[selected_priority]
+        ]
     if query.strip():
         mask = (
             flags["system_name"].str.contains(query.strip(), case=False, na=False)
@@ -980,26 +1037,35 @@ def _investigation_flags_tab(profile: pd.DataFrame) -> None:
     flags["Suggested Investigation Areas"] = flags["Intervention_Category"].map(
         _investigation_text
     )
+    flags["Focus Area"] = flags["Intervention_Category"].map(_investigation_focus)
     flags = flags.rename(
         columns={
             "system_name": "Region",
             "country_name": "Country",
             "CSI": "Strain Score",
-            "elective_wait_recovery_pct": "Post-COVID Wait Recovery %",
-            "Priority_Level": "Flag Level",
-            "Intervention_Category": "Focus Area",
+            "elective_wait_recovery_pct": "Wait change since acute period (%)",
+            "Priority_Level": "Suggested review level",
         }
     )
+    flags["Suggested review level"] = flags["Suggested review level"].map(
+        {
+            "Critical Priority": "Critical",
+            "High Priority": "High",
+            "Medium Priority": "Medium",
+        }
+    )
+    flags = flags.rename(columns={"Suggested Investigation Areas": "What to check"})
     columns = [
         "Region",
         "Country",
         "Strain Score",
-        "Post-COVID Wait Recovery %",
-        "Flag Level",
+        "Wait change since acute period (%)",
+        "Suggested review level",
         "Focus Area",
-        "Suggested Investigation Areas",
+        "What to check",
     ]
     st.caption(f"{len(flags)} simulated regions match this screening view.")
+    st.caption("A positive wait change means waits fell after the acute period; a negative value means they rose.")
     st.dataframe(
         flags[columns].sort_values(
             ["Strain Score", "Region"], ascending=[False, True]
@@ -1021,6 +1087,10 @@ def _load_simulator_baseline(selected_name: str, master: pd.DataFrame) -> None:
         st.session_state[f"sim_{feature}"] = row[feature]
 
 
+def _load_selected_simulator_baseline(master: pd.DataFrame) -> None:
+    _load_simulator_baseline(st.session_state["sim_baseline_region"], master)
+
+
 def _apply_wait_preset(
     preset: str,
     baseline: pd.Series,
@@ -1028,12 +1098,12 @@ def _apply_wait_preset(
 ) -> None:
     values = {feature: float(baseline[feature]) for feature, _ in MODEL_NUMERIC_INPUTS}
     categorical = {feature: baseline[feature] for feature, _ in MODEL_CATEGORICAL_INPUTS}
-    if preset in {"Staffing reinforcement", "Balanced improvement"}:
+    if preset in {"Test a staffing change", "Test staff and capacity changes"}:
         values["doctors_per_1000"] *= 1.1
         values["nurses_per_1000"] *= 1.1
         values["vacancy_rate_pct"] *= 0.8
         values["burnout_index"] *= 0.85
-    if preset in {"Capacity relief", "Balanced improvement"}:
+    if preset in {"Test a capacity change", "Test staff and capacity changes"}:
         values["beds_per_1000"] *= 1.1
         values["icu_occupancy_pct"] *= 0.9
         values["ed_4hr_pct"] = min(100.0, values["ed_4hr_pct"] + 7.0)
@@ -1045,9 +1115,10 @@ def _apply_wait_preset(
 
 
 def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
-    st.markdown("### Test a hypothetical elective-wait scenario")
+    st.markdown("### Try a waiting-time change")
     st.caption(
-        "The model estimates patterns in the synthetic dataset. Changing a control is a scenario, not a forecast of real service outcomes."
+        "Start with one region, change the example values, and compare the model's estimates. "
+        "This does not predict what would happen in a real hospital."
     )
     regions = sorted(profile["system_name"].dropna().unique().tolist())
     if not regions:
@@ -1058,23 +1129,33 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
     baseline_key = "sim_baseline_region"
     if st.session_state.get(baseline_key) not in regions:
         st.session_state[baseline_key] = regions[default_index]
+        _load_simulator_baseline(regions[default_index], master)
     selected_region = st.selectbox(
-        "Load Baseline From Region",
+        "Choose a starting region",
         regions,
         key=baseline_key,
+        help="The controls start from this region's latest available quarter.",
+        on_change=_load_selected_simulator_baseline,
+        args=(master,),
     )
     baseline = _get_latest_record(master, selected_region)
     ranges = _input_ranges(master)
     controls, results = st.columns([1, 1.25], gap="large")
     input_values = {}
     with controls.container(border=True):
-        st.markdown("#### Scenario inputs")
-        if st.button("Load region baseline", width="stretch"):
+        st.markdown("#### Choose example values")
+        st.caption("Use the latest values from your selected region, or choose a quick example below.")
+        if st.button("Restore this region's values", width="stretch"):
             _load_simulator_baseline(selected_region, master)
         preset_columns = st.columns(2)
         for column, preset in zip(
             preset_columns + preset_columns,
-            ["Baseline", "Staffing reinforcement", "Capacity relief", "Balanced improvement"],
+            [
+                "Use region values",
+                "Test a staffing change",
+                "Test a capacity change",
+                "Test staff and capacity changes",
+            ],
         ):
             column.button(
                 preset,
@@ -1084,8 +1165,8 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
                 args=(preset, baseline, ranges),
             )
         for group_label, features in [
-            ("Staffing", MODEL_NUMERIC_INPUTS[4:]),
-            ("Capacity and spending", MODEL_NUMERIC_INPUTS[:4]),
+            ("Staff", MODEL_NUMERIC_INPUTS[4:]),
+            ("Beds, ICU, emergency care and spending", MODEL_NUMERIC_INPUTS[:4]),
         ]:
             st.markdown(f"**{group_label}**")
             for feature, label in features:
@@ -1103,7 +1184,7 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
                     step=max((high - low) / 100.0, 0.01),
                     key=state_key,
                 )
-        st.markdown("**Scenario context**")
+        st.markdown("**Other details about this region**")
         for feature, label in MODEL_CATEGORICAL_INPUTS:
             options = sorted(master[feature].dropna().unique().tolist())
             state_key = f"sim_{feature}"
@@ -1122,12 +1203,12 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
     scenario_prediction = engine.predict_elective_wait(model, **input_values)
     change = scenario_prediction - baseline_prediction
     with results.container(border=True):
-        st.markdown("#### Baseline vs. scenario")
+        st.markdown("#### Starting estimate and changed estimate")
         comparison = st.columns(3)
-        comparison[0].metric("Baseline wait", f"{baseline_prediction:.1f} weeks")
-        comparison[1].metric("Scenario wait", f"{scenario_prediction:.1f} weeks")
+        comparison[0].metric("Starting estimate", f"{baseline_prediction:.1f} weeks")
+        comparison[1].metric("Changed estimate", f"{scenario_prediction:.1f} weeks")
         comparison[2].metric(
-            "Change",
+            "Difference",
             f"{change:+.1f} weeks",
             delta=f"{change:+.1f} weeks",
             delta_color="inverse",
@@ -1139,30 +1220,37 @@ def _wait_time_simulator_tab(data: dict, profile: pd.DataFrame, master: pd.DataF
         )
         fig = px.bar(
             pd.DataFrame(
-                {"Scenario": ["Baseline", "Adjusted"], "Predicted wait (weeks)": [baseline_prediction, scenario_prediction]}
+                {"Scenario": ["Starting values", "Changed values"], "Estimated wait (weeks)": [baseline_prediction, scenario_prediction]}
             ),
-            x="Predicted wait (weeks)",
+            x="Estimated wait (weeks)",
             y="Scenario",
             orientation="h",
             color="Scenario",
-            color_discrete_map={"Baseline": MUTED, "Adjusted": TEAL},
+            color_discrete_map={"Starting values": MUTED, "Changed values": TEAL},
             text_auto=".1f",
         )
         show(fig, "wait_simulator_comparison", h=210, legend=False)
-        with st.expander("Chronological holdout checks and feature drivers"):
+        with st.expander("How was the model tested?"):
             metrics = data["ml_metrics"]
             metric_cols = st.columns(3)
-            metric_cols[0].metric("MAE", f"{metrics['rf_mae']:.2f} weeks")
-            metric_cols[1].metric("R²", f"{metrics['rf_r2']:.3f}")
+            metric_cols[0].metric("Average miss on test data", f"{metrics['rf_mae']:.2f} weeks")
+            metric_cols[1].metric(
+                "Model pattern score",
+                f"{metrics['rf_r2']:.3f}",
+                help="A score near 1 fits the test data well. A score near 0 explains little.",
+            )
             metric_cols[2].metric(
-                "Chronological holdout",
+                "Rows used",
                 f"{metrics['train_rows']:,} train / {metrics['test_rows']:,} test rows",
             )
             st.caption(
-                f"Baseline MAE: {metrics['baseline_mae']:.2f} weeks. "
-                "Trained through 2022 and tested on 2023–2024. Predictions reflect "
-                "patterns in the synthetic competition dataset."
+                f"The model's average test error was {metrics['rf_mae']:.2f} weeks; a simple baseline's was "
+                f"{metrics['baseline_mae']:.2f} weeks. It learned from data through 2022 and was tested on "
+                "2023–2024. The low pattern score means it explains little of the difference in waits. "
+                "All data is simulated."
             )
+            st.markdown("**Inputs the model used most**")
+            st.caption("These are patterns the model relied on, not proof that changing an input causes a result.")
             importance = data["feature_importance"].head(10).sort_values("Importance")
             fig = px.bar(
                 importance,
@@ -1180,14 +1268,14 @@ def _finding_card(item: dict) -> str:
         f'<div class="finding"><span class="f-tag">{item["tag"]}</span>'
         f'<div class="f-head">{item["headline"]}</div>'
         f'<div class="f-evid">{item["evidence"]}</div>'
-        f'<div class="f-act"><b>Do next:</b> {item["action"]}</div></div>'
+        f'<div class="f-act"><b>Possible next step:</b> {item["action"]}</div></div>'
     )
 
 
 def _findings_panel(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
-    st.markdown("### Key findings and recommended actions")
+    st.markdown("### Patterns to look into")
     st.caption(
-        "Calculated from your selected regions and time window. They update when you change a filter."
+        "These notes come from simple rules applied to the selected simulated data. Treat them as questions to check, not instructions."
     )
     findings = insights.compute_findings(
         profile, data["system_profile"], master,
@@ -1199,11 +1287,11 @@ def _findings_panel(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> 
     lead, more = findings[:3], findings[3:]
     for column, item in zip(st.columns(len(lead)), lead):
         column.markdown(_finding_card(item), unsafe_allow_html=True)
-    with st.expander("More findings and the prioritised action plan"):
+    with st.expander("See more patterns and the region review list"):
         if more:
             for column, item in zip(st.columns(len(more)), more):
                 column.markdown(_finding_card(item), unsafe_allow_html=True)
-        st.markdown("**Which regions to act on first, and how**")
+        st.markdown("**Regions and possible questions to investigate**")
         st.dataframe(
             insights.action_plan(profile), hide_index=True, width="stretch",
             column_config={
@@ -1211,7 +1299,7 @@ def _findings_panel(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> 
                 "Avg strain": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f"),
             },
         )
-        st.caption("Flags come from the engine's triage rules. See Compare regions for the region-level list.")
+        st.caption("These suggestions are simple prompts. Choose Explore a region to inspect one region in more detail.")
 
 
 def _money(value: float) -> str:
@@ -1231,9 +1319,9 @@ def _fmt_wait_change(value: float, unit: str = "") -> str:
 
 def _apply_sdg_preset() -> None:
     waste_value, buffer_value, energy_value = {
-        "Baseline assumptions": (35, 35, 18),
-        "Waste reduction focus": (60, 35, 18),
-        "Resilience and energy focus": (45, 60, 35),
+        "Starting example": (35, 35, 18),
+        "Reduce assumed waste": (60, 35, 18),
+        "Improve assumed stock and energy": (45, 60, 35),
     }[st.session_state["supply_assumption_preset"]]
     st.session_state["supply_waste_reduction"] = waste_value
     st.session_state["supply_buffer_days"] = buffer_value
@@ -1241,57 +1329,83 @@ def _apply_sdg_preset() -> None:
 
 
 def _sdg12_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
-    st.markdown("### SDG 12: supply availability, waste and sustainability")
-    st.markdown(
-        '<div class="note"><b>Observed vs. assumed.</b> Strain, spending, staffing and bed capacity come '
-        'from the competition dataset. The dataset has no inventory, procurement, stockout or energy '
-        'records, so waste, buffer-stock and energy figures are modelled from the assumptions on the left '
-        'and shown as conservative, base and optimistic cases. They are not observed savings.</div>',
-        unsafe_allow_html=True,
+    st.markdown("### Supply and energy: try example values")
+    st.info(
+        "The dataset has no records of supplies, waste, stock running out or energy use. "
+        "Change the example values below to see possible results. These are calculations from guesses, "
+        "not measured savings."
     )
     st.write("")
     strained = profile.loc[profile["CSI"] > 50]
     region_count = len(strained)
     if region_count == 0:
-        st.info("No filtered regions exceed a strain score of 50. Change the filters to explore a different set.")
+        st.info("No selected regions are above the demo review line of 50. Try changing the filters.")
         return
     existing_beds = float((strained["beds_per_1000"] * strained["population_thousands"]).sum())
     top = st.columns(4)
-    top[0].metric("High-strain regions (CSI > 50)", f"{region_count}")
-    top[1].metric("People covered", f"{strained['population_thousands'].sum() / 1000:,.1f} M")
-    top[2].metric("Avg. strain score", f"{strained['CSI'].mean():.1f} / 100")
-    top[3].metric("Avg. elective wait", f"{strained['elective_wait_weeks'].mean():.1f} weeks")
+    top[0].metric("Regions above review line", f"{region_count}")
+    top[1].metric("Population represented", f"{strained['population_thousands'].sum() / 1000:,.1f} M")
+    top[2].metric("Average strain score", f"{strained['CSI'].mean():.1f} / 100")
+    top[3].metric("Average planned-care wait", f"{strained['elective_wait_weeks'].mean():.1f} weeks")
 
     controls, results = st.columns([1, 1.45], gap="large")
     with controls.container(border=True):
-        st.markdown("#### Assumptions you can change")
+        st.markdown("#### Example values you can change")
+        st.caption("Every control in this section is an assumption, not a measured value.")
+        supply_presets = [
+            "Starting example",
+            "Reduce assumed waste",
+            "Improve assumed stock and energy",
+        ]
+        if st.session_state.get("supply_assumption_preset") not in supply_presets:
+            st.session_state["supply_assumption_preset"] = "Starting example"
         st.selectbox(
-            "Scenario preset",
-            ["Baseline assumptions", "Waste reduction focus", "Resilience and energy focus"],
+            "Choose an example set",
+            supply_presets,
             key="supply_assumption_preset",
             on_change=_apply_sdg_preset,
         )
         for _key, _val in (("supply_waste_reduction", 35), ("supply_buffer_days", 35), ("supply_energy_gain", 18)):
             st.session_state.setdefault(_key, _val)
-        st.markdown("**Inventory and waste**")
+        st.markdown("**Supplies and waste**")
         supply_share = st.slider(
-            "Medical supplies as a share of health spend (%)", 1, 30, 12, 1, key="supply_share",
+            "Assumed supplies as a share of health spending (%)", 1, 30, 12, 1, key="supply_share",
             help="Assumed. Applied to each region's observed spend per person times its population "
                  "(spend per person is treated as an annual figure).",
         )
-        waste_rate = st.slider("Share of inventory wasted today (%)", 0, 40, 12, 1, key="supply_waste")
-        waste_reduction = st.slider("Waste reduction achieved (%)", min_value=0, max_value=80, step=1, key="supply_waste_reduction")
-        base_buffer = st.slider("Current buffer stock (days)", 1, 90, 21, 1, key="supply_base_buffer")
-        scen_buffer = st.slider("Scenario buffer stock (days)", min_value=1, max_value=180, step=1, key="supply_buffer_days")
-        stockout = st.slider("Baseline stockout risk (%)", 0, 50, 10, 1, key="supply_stockout_risk")
+        waste_rate = st.slider(
+            "Assumed share of supplies wasted today (%)", 0, 40, 12, 1, key="supply_waste"
+        )
+        waste_reduction = st.slider(
+            "Assumed waste reduction (%)", min_value=0, max_value=80, step=1, key="supply_waste_reduction"
+        )
+        base_buffer = st.slider(
+            "Assumed current stock on hand (days)", 1, 90, 21, 1, key="supply_base_buffer",
+            help="A simple example of how many days of supplies are kept in reserve.",
+        )
+        scen_buffer = st.slider(
+            "Assumed future stock on hand (days)", min_value=1, max_value=180, step=1, key="supply_buffer_days"
+        )
+        stockout = st.slider(
+            "Assumed chance of running out of supplies (%)", 0, 50, 10, 1, key="supply_stockout_risk"
+        )
         st.markdown("**Energy**")
-        energy_use = st.slider("Facility energy use per region (MWh/yr)", 100, 50000, 8000, 100, key="supply_energy_use")
-        energy_gain = st.slider("Energy-efficiency gain (%)", min_value=0, max_value=50, step=1, key="supply_energy_gain")
-        carbon = st.slider("Grid carbon intensity (kg CO₂e/kWh)", 0.0, 1.5, 0.40, 0.01, key="supply_carbon_factor")
-        st.markdown("**Reinvest savings into capacity**")
-        reinvest = st.slider("Share of waste savings reinvested in beds (%)", 0, 100, 50, 5, key="sdg_reinvest")
+        energy_use = st.slider(
+            "Assumed energy use per region (MWh/year)", 100, 50000, 8000, 100, key="supply_energy_use"
+        )
+        energy_gain = st.slider(
+            "Assumed energy saving (%)", min_value=0, max_value=50, step=1, key="supply_energy_gain"
+        )
+        carbon = st.slider(
+            "Assumed carbon per unit of electricity (kg CO₂e/kWh)",
+            0.0, 1.5, 0.40, 0.01, key="supply_carbon_factor",
+        )
+        st.markdown("**Use some savings for beds**")
+        reinvest = st.slider(
+            "Assumed share used for beds (%)", 0, 100, 50, 5, key="sdg_reinvest"
+        )
         bed_cost = st.number_input(
-            "Annual cost of one extra staffed bed (USD)", min_value=10_000, max_value=2_000_000,
+            "Assumed yearly cost of one extra staffed bed (USD)", min_value=10_000, max_value=2_000_000,
             value=100_000, step=10_000, key="sdg_bed_cost",
         )
 
@@ -1299,7 +1413,7 @@ def _sdg12_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
         (strained["health_spend_per_capita_usd"] * strained["population_thousands"] * 1000).sum()
     ) * supply_share / 100
     curve = insights.bed_response_curve(data["model_pipeline"], master, strained["system_id"])
-    cases = {"Conservative": 0.5, "Base": 1.0, "Optimistic": 1.5}
+    cases = {"Lower example": 0.5, "Middle example": 1.0, "Higher example": 1.5}
     outcomes = {}
     for name, factor in cases.items():
         out = insights.sdg12_outcomes(
@@ -1315,45 +1429,49 @@ def _sdg12_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
             out["wait_change"] = float("nan")
         outcomes[name] = out
 
-    base_out = outcomes["Base"]
+    base_out = outcomes["Middle example"]
     with results.container(border=True):
-        st.markdown("#### Modelled impact in the high-strain regions (base case)")
+        st.markdown("#### Estimated results for selected high-strain regions")
+        st.caption("These values are calculated from the assumptions on the left.")
         cards = st.columns(2)
-        cards[0].metric("Waste cost avoided", _money(base_out["waste_avoided"]))
-        cards[1].metric("Extra staffed beds funded", f"{base_out['beds_funded']:,.0f}",
+        cards[0].metric("Estimated waste cost avoided", _money(base_out["waste_avoided"]))
+        cards[1].metric("Estimated staffed beds funded", f"{base_out['beds_funded']:,.0f}",
                         delta=f"{base_out['bed_pct']:+.1f}% bed capacity")
-        cards[0].metric("Predicted elective-wait change", _fmt_wait_change(base_out["wait_change"], " weeks"))
-        cards[1].metric("Emissions avoided", f"{base_out['emissions']:,.0f} tCO₂e",
+        cards[0].metric("Model-estimated wait change", _fmt_wait_change(base_out["wait_change"], " weeks"))
+        cards[1].metric("Estimated emissions avoided", f"{base_out['emissions']:,.0f} tCO₂e",
                         delta=f"{base_out['energy_saved']:,.0f} MWh saved")
 
         table = pd.DataFrame({
             name: {
-                "Waste cost avoided (USD)": f"{o['waste_avoided']:,.0f}",
-                "Extra staffed beds funded": f"{o['beds_funded']:,.0f}",
+                "Estimated waste cost avoided (USD)": f"{o['waste_avoided']:,.0f}",
+                "Estimated staffed beds funded": f"{o['beds_funded']:,.0f}",
                 "Bed capacity increase": f"{o['bed_pct']:.1f}%",
-                "Predicted wait change (weeks)": _fmt_wait_change(o["wait_change"]),
-                "Stockout-risk reduction (pp)": f"{o['risk_reduction_pp']:.1f}",
-                "Energy saved (MWh)": f"{o['energy_saved']:,.0f}",
-                "Emissions avoided (tCO₂e)": f"{o['emissions']:,.0f}",
-                "Extra buffer working capital (USD)": f"{o['working_capital']:,.0f}",
+                "Model-estimated wait change (weeks)": _fmt_wait_change(o["wait_change"]),
+                "Estimated drop in stockout risk (points)": f"{o['risk_reduction_pp']:.1f}",
+                "Estimated energy saved (MWh)": f"{o['energy_saved']:,.0f}",
+                "Estimated emissions avoided (tCO₂e)": f"{o['emissions']:,.0f}",
+                "Extra money held in stock (USD)": f"{o['working_capital']:,.0f}",
             }
             for name, o in outcomes.items()
         })
         st.dataframe(table, width="stretch")
-        st.caption("Conservative and optimistic cases scale the waste-reduction and energy-gain assumptions by 0.5x and 1.5x.")
+        st.caption("Lower and higher examples use half and one-and-a-half times the waste and energy changes you selected.")
 
         if len(curve):
             _chart_heading(
-                "From waste savings to shorter waits",
-                "Model-estimated average elective wait in the high-strain regions as bed capacity grows. "
-                "Markers show where each case lands.",
+                "If bed numbers changed, what wait does the model estimate?",
+                "The curve is a model estimate using simulated data. Markers show the example cases; this is not a forecast.",
             )
             fig = go.Figure()
             fig.add_scatter(
                 x=curve["bed_increase_pct"], y=curve["predicted_wait"], mode="lines",
                 name="Model estimate", line=dict(color=TEAL, width=3),
             )
-            marker_colors = {"Conservative": MUTED, "Base": NAVY, "Optimistic": "#22A06B"}
+            marker_colors = {
+                "Lower example": MUTED,
+                "Middle example": NAVY,
+                "Higher example": "#22A06B",
+            }
             for name, o in outcomes.items():
                 used = min(o["bed_pct"], float(curve["bed_increase_pct"].max()))
                 fig.add_scatter(
@@ -1364,57 +1482,52 @@ def _sdg12_tab(data: dict, profile: pd.DataFrame, master: pd.DataFrame) -> None:
             fig.update_yaxes(title="Predicted avg. elective wait (weeks)")
             show(fig, "sdg12_bed_response", h=340, unified=False)
             st.caption(
-                "The curve comes from the random-forest model fitted to synthetic data, so it shows direction "
-                "and relative size, not a forecast. Where the curve is flat, the model sees little benefit "
-                "from beds alone."
+                "The model learned from simulated data, so this line only shows what that model estimates. "
+                "It does not prove that adding beds will change waits this way."
             )
     st.caption(
-        "Stockout-risk reduction assumes risk falls in proportion to extra buffer days. "
-        "This is a simplifying assumption, not a validated supply model."
+        "The app assumes that keeping more days of stock lowers the chance of running out. "
+        "It has no real stock records, so this is only a simple example."
     )
 
 
 def _about_tab() -> None:
-    st.markdown("### About HealthPulse AI")
+    st.markdown("### About this demo")
     st.markdown(
-        "HealthPulse AI is an exploratory hackathon dashboard for comparing simulated "
-        "health-system capacity, strain, workforce, recovery, and disease patterns. "
-        "It is intended to make patterns easier to inspect and questions easier to ask. "
-        "The SDG 12 tab connects strain to supply availability, waste and energy use, and shows how "
-        "reinvested savings could add patient capacity."
+        "HealthPulse AI helps people explore simulated health-system patterns. Use it to compare regions, "
+        "look at changes over time, and try example scenarios. It is built for learning and discussion."
     )
     st.markdown(
-        '<div class="note"><b>Scope.</b> Competition performance data is synthetic. '
-        'The elective-wait estimator learns patterns from that data; supply, stockout, '
-        'and energy outputs use assumed inputs. Nothing here is a real-world forecast or '
-        'direction for clinical, staffing, purchasing, or procurement decisions.</div>',
+        '<div class="note"><b>Important.</b> The health figures are simulated. The wait-time estimate is based on '
+        'patterns in those figures, and the supply and energy results use guesses you can change. '
+        'Nothing here is a real forecast or an instruction for care, staffing or buying.</div>',
         unsafe_allow_html=True,
     )
     left, right = st.columns(2)
     with left:
-        _chart_heading("Measures used in the dashboard", "Definitions follow the source data and engine calculations.")
+        _chart_heading("What the numbers mean", "Simple explanations of the measures shown in the charts.")
         st.dataframe(
             pd.DataFrame(
                 [
-                    ("CSI", "Mean of six min-max-normalized capacity, access, workforce and burnout measures (0–100)."),
-                    ("Elective wait", "Average weeks waited for planned treatment."),
-                    ("ICU occupancy", "Reported percentage of ICU capacity occupied."),
-                    ("Staff vacancy", "Reported share of health-system roles vacant."),
-                    ("Efficiency score", "Within-income-tier score derived from spending and elective wait z-scores."),
-                    ("Disease measures", "Synthetic prevalence or incidence fields grouped by WHO region and year."),
+                    ("Strain score", "A combined score from six measures, scaled for this dataset. It is not a medical rating."),
+                    ("Planned-care wait", "Average number of weeks people wait for planned treatment."),
+                    ("ICU beds in use", "Share of intensive-care beds shown as occupied in the data."),
+                    ("Staff vacancies", "Share of staff positions shown as unfilled in the data."),
+                    ("Income-group comparison", "Compares spending and waits with the average for countries in the same income group."),
+                    ("Health trends", "Simulated yearly measures grouped by world region."),
                 ],
-                columns=["Measure", "How to read it"],
+                columns=["Name", "What it means"],
             ),
             hide_index=True,
             width="stretch",
         )
     with right:
-        _chart_heading("Data sources and limits", "The dashboard does not invent missing observations.")
+        _chart_heading("Data and limits", "What is included, and what is missing.")
         st.markdown(
-            "- `country.csv`, `date.csv`, `health_system.csv`, `workforce.csv`, and `fact_health_performance.csv`.\n"
-            "- 212 simulated systems with quarterly observations from 2018 through 2024.\n"
-            "- There is no monthly observation series or bed-occupancy field; beds per 1,000 is a capacity measure, not occupancy.\n"
-            "- The competition files contain no inventory, procurement, stockout, or facility-energy records. Scenario outputs are illustrative assumptions."
+            "- The app combines five competition files: country, date, health system, workforce and health performance.\n"
+            "- It contains 212 fictional regions and quarterly records from 2018 through 2024; workforce records are yearly.\n"
+            "- Beds per 1,000 people describes bed capacity, not how many beds are occupied.\n"
+            "- There are no supply, purchasing, stockout or facility-energy records. Those scenario results use assumptions."
         )
 
 
@@ -1478,33 +1591,37 @@ def main() -> None:
         f'{len(filtered_profile)} of {len(profile)} simulated regions</div></div>',
         unsafe_allow_html=True,
     )
+    st.caption(
+        "Quick start: use Overview to spot a pattern, Explore a region to inspect one region, "
+        "then Try a wait-time change to explore a made-up example."
+    )
     active_filter_count = sum(bool(selections[column]) for _, column, _ in FILTERS)
     st.sidebar.markdown(
-        f'<div class="explorer-count">Showing {len(filtered_profile)} of {len(profile)} regions'
+        f'<div class="explorer-count">Showing {len(filtered_profile)} of {len(profile)} simulated regions'
         f'<span>{active_filter_count} filter groups active · {start:%b %Y} to {end:%b %Y}</span></div>',
         unsafe_allow_html=True,
     )
     st.sidebar.markdown(
-        '<div class="explorer-note"><b>Demo data.</b> These records are simulated. '
-        'Use patterns to guide investigation, not real clinical or procurement decisions.</div>',
+        '<div class="explorer-note"><b>Demo data.</b> The health figures are simulated. '
+        'Use them to explore questions, not to make real care or purchasing decisions.</div>',
         unsafe_allow_html=True,
     )
 
     _render_kpis(selected_master, end)
     st.caption(
-        f"12-month KPI comparisons use the selected systems up to {end:%b %Y}; "
-        f"{len(filtered_master):,} quarterly observations fall inside the chosen window."
+        f"Cards summarize the selected regions through {end:%b %Y}. Arrows compare with about one year earlier. "
+        f"{len(filtered_master):,} quarterly records are in the chosen period. The strain score is only a comparison within this demo."
     )
 
     tabs = st.tabs(
         [
             "Overview",
-            "Compare regions",
-            "Pandemic recovery",
-            "Disease trends",
-            "Scenario lab",
-            "SDG 12: Supply & waste",
-            "About",
+            "Explore a region",
+            "Pandemic timeline",
+            "Health trends",
+            "Try a wait-time change",
+            "Supply and energy",
+            "About this demo",
         ]
     )
     with tabs[0]:
@@ -1513,7 +1630,7 @@ def main() -> None:
     with tabs[1]:
         _region_inspector_tab(data, filtered_profile, filtered_master)
         st.divider()
-        with st.expander("Investigation flags and downloadable review list"):
+        with st.expander("Review list and CSV download"):
             _investigation_flags_tab(filtered_profile)
     with tabs[2]:
         _pandemic_recovery_tab(data, filtered_master, master, filtered_profile)
