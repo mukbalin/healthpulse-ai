@@ -99,6 +99,15 @@ STEPS = [
     ("Try an example", "Use Try a wait-time change or Supply and energy to change pretend values. The results are not real-world forecasts."),
 ]
 
+AUDIENCE = [
+    ("🏥", "Health planners",
+     "Spot which regions look most strained and read a plain-words reason for each flag. Use it to decide where to look first."),
+    ("📊", "Analysts and students",
+     "Practise comparing capacity, staffing and waits, and see how a simple score and model behave on a clear dataset."),
+    ("🧩", "Teams with their own data",
+     "Open Use your own data in the dashboard sidebar, download the template and upload a CSV. The same scores and flags run on it."),
+]
+
 FEATURES = {
     "📊 Overview": (
         "A quick summary of the selected data",
@@ -111,7 +120,7 @@ FEATURES = {
         "Take a closer look at one region",
         ["Choose a region and see its key measures",
          "Compare six parts of its strain score with the average",
-         "Open the review list and download it if useful"],
+         "Open the review list to see why a region is flagged, and download it"],
         "Choose a region, then compare its bars with the filtered average.",
     ),
     "📈 Pandemic timeline": (
@@ -153,7 +162,9 @@ LEVELS = [
 
 FAQ = [
     ("Is this real data?",
-     "No. The health performance, workforce and spending figures are simulated for the hackathon. They do not describe real health services."),
+     "The built-in data is simulated for the hackathon and does not describe real health services. You can upload your own CSV instead, but scores then compare only the regions in your file."),
+    ("Can I use my own data?",
+     "Yes. Open Use your own data in the dashboard sidebar and download the template. Your file needs at least 10 regions, with rows from 2019 or earlier, 2020 to 2021 and 2023 or later. It is checked before it is scored, and nothing is stored."),
     ("Can I use it to make real decisions?",
      "No. Use it to explore ideas and ask questions. Do not use it to make decisions about patients, staffing or buying supplies."),
     ("How is the strain score worked out?",
@@ -188,9 +199,9 @@ def render(on_open, stats: dict) -> None:
         '<div class="l-h1">Explore simulated health data and <span class="hl">try what-if changes.</span></div>'
         '<p>Compare waiting times, staffing and hospital capacity across fictional regions. Follow changes over time, '
         'then try example changes in the scenario tools. The health figures are simulated; supply and energy results '
-        'use assumptions you can change.</p>'
-        '<div class="l-chips"><span class="l-chip">Synthetic data</span><span class="l-chip">Interactive</span>'
-        '<span class="l-chip">No sign-in needed</span></div>' + ECG + '</div>',
+        'use assumptions you can change. You can also upload your own CSV and run the same checks on it.</p>'
+        '<div class="l-chips"><span class="l-chip">Synthetic demo data</span><span class="l-chip">Upload your own CSV</span>'
+        '<span class="l-chip">Interactive</span><span class="l-chip">No sign-in needed</span></div>' + ECG + '</div>',
         unsafe_allow_html=True,
     )
     st.write("")
@@ -217,6 +228,15 @@ def render(on_open, stats: dict) -> None:
         '<div class="l-grid3">' + "".join(
             f'<div class="l-card"><div class="l-icon">{icon}</div><h3>{title}</h3><p>{text}</p></div>'
             for icon, title, text in PROBLEMS) + '</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown('<div class="l-title">Who it is for</div>'
+                '<div class="l-sub">A screening tool for asking better questions, not for making final decisions.</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="l-grid3">' + "".join(
+            f'<div class="l-card"><div class="l-icon">{icon}</div><h3>{title}</h3><p>{text}</p></div>'
+            for icon, title, text in AUDIENCE) + '</div>',
         unsafe_allow_html=True,
     )
 
